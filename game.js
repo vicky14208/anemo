@@ -163,8 +163,8 @@ const ballastTargets = [
 ];
 
 const ballastObjects = [
-  { id: 'B1', x: 195, y: 502, w: 28, h: 28, locked: false },
-  { id: 'B2', x: 1290, y: 502, w: 28, h: 28, locked: false },
+  { id: 'B1', x: 195, y: 502, startX: 195, startY: 502, w: 28, h: 28, locked: false },
+  { id: 'B2', x: 1290, y: 502, startX: 1290, startY: 502, w: 28, h: 28, locked: false },
 ];
 
 // Locked Exit Door (unlocks when all 3 Wind Speed Towers are equalized)
@@ -569,7 +569,7 @@ function update(dt) {
     }
   }
 
-  // Update wind speed towers & exit door
+  // Update wind speed towers & exit door (requires all 5 towers balanced AND all ballast placed)
   let allEqual = true;
   const firstReading = getTowerReading(windTowers[0]);
   for (const t of windTowers) {
@@ -577,7 +577,8 @@ function update(dt) {
     if (reading !== firstReading) allEqual = false;
     t.spin += (1.5 + reading * 0.14) * dt;
   }
-  exitDoor.unlocked = allEqual;
+  const allBallastSafe = ballastObjects.every((bo) => bo.locked);
+  exitDoor.unlocked = allEqual && allBallastSafe;
   if (exitDoor.unlocked && exitDoor.openOffset < exitDoor.h) {
     exitDoor.openOffset = Math.min(exitDoor.h, exitDoor.openOffset + 120 * dt);
   }
@@ -634,6 +635,14 @@ function update(dt) {
 
     // Clamp to deck bounds
     bo.x = Math.max(40, Math.min(WORLD_WIDTH - 60, bo.x));
+
+    // Protect ballast: reset if it hits a hazard or moving obstacle
+    const hitHazard = [...obstacles, ...movingObstacles].some((h) => rectIntersect(bo, h));
+    if (hitHazard) {
+      bo.x = bo.startX;
+      bo.y = bo.startY;
+      continue;
+    }
 
     // Check target socket
     const target = ballastTargets.find((t) => t.id === bo.id);
