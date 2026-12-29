@@ -41,6 +41,7 @@ window.addEventListener('keydown', (e) => {
     keys.jump = true;
     e.preventDefault();
   }
+  if (e.code === 'KeyE') activateNearestAnemometer();
   if (e.code === 'KeyR') resetGame();
 });
 
@@ -143,13 +144,25 @@ const windZones = [
   },
 ];
 
-// In-world Anemometers (mounted near wind zones)
+// In-world Anemometers (mounted near wind zones, activated with E)
 const anemometers = [
-  { x: 640, y: 530, angle: 0, speed: 0 },
-  { x: 900, y: 270, angle: 0, speed: 0 },
-  { x: 1350, y: 210, angle: 0, speed: 0 },
-  { x: 1700, y: 300, angle: 0, speed: 0 },
+  { x: 640, y: 530, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm' },
+  { x: 900, y: 270, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm' },
+  { x: 1350, y: 210, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm' },
+  { x: 1700, y: 300, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm' },
 ];
+
+function activateNearestAnemometer() {
+  const px = player.x + player.w / 2;
+  const py = player.y + player.h / 2;
+  for (const a of anemometers) {
+    const dist = Math.hypot(px - a.x, py - (a.y - 25));
+    if (dist < 85) {
+      a.active = !a.active;
+      break;
+    }
+  }
+}
 
 // Wind Indicator Pennants / Seaweed Banners
 const pennants = [
@@ -373,10 +386,24 @@ function update(dt) {
 
   // Update in-world anemometers
   for (const a of anemometers) {
-    const localWind = getWindAt(a.x, a.y - 30);
-    const mag = Math.hypot(localWind.vx, localWind.vy);
-    a.speed = 1.5 + mag * 0.03;
-    a.angle += a.speed * dt;
+    if (a.active) {
+      // Sample nearby wind zone (check at anemometer or slightly ahead)
+      let localWind = getWindAt(a.x, a.y - 30);
+      if (!localWind.active) localWind = getWindAt(a.x + 45, a.y - 30);
+      const mag = Math.hypot(localWind.vx, localWind.vy);
+      const targetSpeed = 4 + mag * 0.028;
+      a.speed += (targetSpeed - a.speed) * Math.min(1, dt * 4);
+      a.angle += a.speed * dt;
+      a.knots = Math.max(8, Math.round(mag / 15));
+      if (Math.abs(localWind.vy) > Math.abs(localWind.vx)) {
+        a.dir = localWind.vy < 0 ? '↑' : '↓';
+      } else {
+        a.dir = localWind.vx >= 0 ? '→' : '←';
+      }
+    } else {
+      a.speed *= Math.max(0, 1 - dt * 4);
+      a.angle += a.speed * dt;
+    }
   }
 
   // Update bubbles
@@ -580,9 +607,12 @@ function drawPlatforms() {
   }
 
   // In-world Anemometers
+  const pxCenter = player.x + player.w / 2;
+  const pyCenter = player.y + player.h / 2;
+
   for (const a of anemometers) {
     // Post
-    ctx.strokeStyle = '#b58d52';
+    ctx.strokeStyle = a.active ? '#f4c97a' : '#8a6b42';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
@@ -596,17 +626,41 @@ function drawPlatforms() {
       const ang = a.angle + (i * Math.PI * 2) / 3;
       const armX = cx + Math.cos(ang) * 14;
       const armY = cy + Math.sin(ang) * 5; // perspective ellipse
-      ctx.strokeStyle = '#d9b372';
+      ctx.strokeStyle = a.active ? '#d9b372' : '#6c5a44';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(armX, armY);
       ctx.stroke();
 
-      ctx.fillStyle = '#f4c97a';
+      ctx.fillStyle = a.active ? '#7de2ff' : '#9e8a6e';
       ctx.beginPath();
       ctx.arc(armX, armY, 4, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Display wind speed reading when rotors are spinning
+    if (a.active && a.speed > 0.5) {
+      ctx.fillStyle = 'rgba(10, 24, 34, 0.88)';
+      ctx.strokeStyle = '#7de2ff';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(a.x - 36, a.y - 82, 72, 22);
+      ctx.strokeRect(a.x - 36, a.y - 82, 72, 22);
+
+      ctx.fillStyle = '#7de2ff';
+      ctx.font = 'bold 12px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${a.knots} kt ${a.dir}`, a.x, a.y - 67);
+    }
+
+    // Show [E] prompt when player is nearby
+    const dist = Math.hypot(pxCenter - a.x, pyCenter - (a.y - 25));
+    if (dist < 85) {
+      ctx.fillStyle = '#f4c97a';
+      ctx.font = 'bold 11px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      const label = a.active ? '[E] Stop' : '[E] Activate';
+      ctx.fillText(label, a.x, a.y - 92);
     }
   }
 
