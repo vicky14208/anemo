@@ -221,6 +221,12 @@ const antiGravityZones = [
   { x: 1080, y: 115, w: 150, h: 320, gravityDir: -1, anemoIdx: 2 },
 ];
 
+// Floating Cannonballs moving through anti-gravity areas (guided by wind & rotor timing)
+const floatingCannonballs = [
+  { x: 460, y: 340, r: 13, vx: 55, vy: -45, zoneIdx: 0 },
+  { x: 1140, y: 280, r: 13, vx: -60, vy: -45, zoneIdx: 1 },
+];
+
 // In-world Anemometers (mounted near wind zones, activated with E)
 // Linked to adjacent conveyor belts (beltIdx) to reverse their direction
 const anemometers = [
@@ -518,6 +524,15 @@ function update(dt) {
     }
   }
 
+  // Floating cannonball collision
+  for (const fc of floatingCannonballs) {
+    const box = { x: fc.x - fc.r, y: fc.y - fc.r, w: fc.r * 2, h: fc.r * 2 };
+    if (rectIntersect(player, box)) {
+      resetGame();
+      break;
+    }
+  }
+
   // Conveyor belt push when standing on belt
   if (player.onGround) {
     for (const c of conveyors) {
@@ -625,6 +640,28 @@ function update(dt) {
   }
   for (const mo of movingObstacles) {
     mo.x = mo.baseX + Math.sin(timeElapsed * mo.speed) * mo.rangeX;
+  }
+
+  // Update floating cannonballs in anti-gravity areas (guided by wind & rotor activation)
+  for (const fc of floatingCannonballs) {
+    const agz = antiGravityZones[fc.zoneIdx];
+    const w = getWindAt(fc.x, fc.y);
+    const windPushX = w.active ? w.vx * 0.2 : 0;
+    fc.x += (fc.vx + windPushX) * dt;
+    fc.y += agz.gravityDir * 55 * dt;
+
+    // Bounce horizontally within anti-gravity zone
+    if (fc.x - fc.r < agz.x) {
+      fc.x = agz.x + fc.r;
+      fc.vx = Math.abs(fc.vx);
+    } else if (fc.x + fc.r > agz.x + agz.w) {
+      fc.x = agz.x + agz.w - fc.r;
+      fc.vx = -Math.abs(fc.vx);
+    }
+
+    // Clamp vertically within anti-gravity zone
+    if (fc.y - fc.r < agz.y + 18) fc.y = agz.y + 18 + fc.r;
+    if (fc.y + fc.r > agz.y + agz.h - 10) fc.y = agz.y + agz.h - 10 - fc.r;
   }
 
   // Update cannon ballast on conveyors
@@ -949,6 +986,17 @@ function drawPlatforms() {
     ctx.arc(mo.x + mo.w / 2, mo.y + mo.h / 2, mo.w / 2, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#f4c97a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Floating Cannonballs in Anti-Gravity Areas
+  for (const fc of floatingCannonballs) {
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(fc.x, fc.y, fc.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#c084fc';
     ctx.lineWidth = 2;
     ctx.stroke();
   }
