@@ -714,23 +714,7 @@ function update(dt) {
     }
   }
 
-  // Moving obstacle & floating cannonball collision (Level 4+)
-  if (currentLevel >= 4) {
-    for (const mo of movingObstacles) {
-      if (rectIntersect(player, mo)) {
-        resetGame();
-        break;
-      }
-    }
-
-    for (const fc of floatingCannonballs) {
-      const box = { x: fc.x - fc.r, y: fc.y - fc.r, w: fc.r * 2, h: fc.r * 2 };
-      if (rectIntersect(player, box)) {
-        resetGame();
-        break;
-      }
-    }
-  }
+  // Moving obstacle & floating cannonball collision removed per user request
 
   // Respawn if fallen into the abyss
   if (player.y > WORLD_HEIGHT + 80) {
@@ -1162,8 +1146,8 @@ function drawPlatforms() {
     }
   }
 
-  // Floating Cannonballs (Level 4+)
-  if (currentLevel >= 4) {
+  // Floating Cannonballs (removed)
+  if (false) {
     for (const fc of floatingCannonballs) {
     ctx.fillStyle = '#1e293b';
     ctx.beginPath();
