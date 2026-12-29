@@ -637,7 +637,7 @@ function update(dt) {
     player.vx = 0;
   }
 
-  const allSolids = [...platforms];
+  const allSolids = [...platforms, ...movingPlatforms];
   if (currentLevel >= 4) {
     allSolids.push(...gravityPlatforms);
     for (const rp of rotatingPlatforms) {
