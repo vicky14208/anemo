@@ -342,9 +342,9 @@ const windZones = [
   },
   {
     x: 1000,
-    y: 140,
+    y: 260,
     w: 180,
-    h: 160,
+    h: 180,
     vx: 260,
     vy: -140, // Diagonal boost to rigging
     label: 'NE Gust',
