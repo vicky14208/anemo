@@ -217,9 +217,11 @@ const ROTOR_ANGLES = [
 ];
 
 const windTowers = [
-  { id: 'T1', x: 340, y: 530, baseSpeed: 60, angleIdx: 0, spin: 0 }, // starts at 60 kt (0°) -> target 45° = 30 kt
-  { id: 'T2', x: 1020, y: 530, baseSpeed: 40, angleIdx: 3, spin: 0 }, // starts at 10 kt (60°) -> target 30° = 30 kt
-  { id: 'T3', x: 1760, y: 300, baseSpeed: 30, angleIdx: 2, spin: 0 }, // starts at 15 kt (45°) -> target 0° = 30 kt
+  { id: 'T1', x: 340, y: 530, baseSpeed: 60, angleIdx: 0, spin: 0, linkedIdx: 1 }, // 60 kt -> target 45° (30 kt)
+  { id: 'T2', x: 935, y: 270, baseSpeed: 40, angleIdx: 3, spin: 0, linkedIdx: 2 }, // 10 kt -> target 30° (30 kt)
+  { id: 'T3', x: 1030, y: 530, baseSpeed: 30, angleIdx: 2, spin: 0, linkedIdx: 3 }, // 15 kt -> target 0° (30 kt)
+  { id: 'T4', x: 1270, y: 210, baseSpeed: 60, angleIdx: 1, spin: 0, linkedIdx: 4 }, // 45 kt -> target 45° (30 kt)
+  { id: 'T5', x: 1760, y: 300, baseSpeed: 40, angleIdx: 0, spin: 0, linkedIdx: null }, // 40 kt -> target 30° (30 kt)
 ];
 
 function getTowerReading(t) {
@@ -233,6 +235,10 @@ function adjustNearestTower() {
     const dist = Math.hypot(px - t.x, py - (t.y - 45));
     if (dist < 90) {
       t.angleIdx = (t.angleIdx + 1) % ROTOR_ANGLES.length;
+      if (t.linkedIdx !== null && windTowers[t.linkedIdx]) {
+        const linked = windTowers[t.linkedIdx];
+        linked.angleIdx = (linked.angleIdx + 1) % ROTOR_ANGLES.length;
+      }
       const r0 = getTowerReading(windTowers[0]);
       if (windTowers.every((tw) => getTowerReading(tw) === r0)) {
         markStep(stepTowersEl, 'equalizedTowers');
@@ -1015,7 +1021,8 @@ function drawPlatforms() {
 
     ctx.fillStyle = '#c2dae6';
     ctx.font = '10px Segoe UI, sans-serif';
-    ctx.fillText(`Angle: ${angleDeg}°`, t.x, t.y - 114);
+    const linkText = t.linkedIdx !== null ? `→${windTowers[t.linkedIdx].id}` : '';
+    ctx.fillText(`${angleDeg}° ${linkText}`, t.x, t.y - 114);
 
     // [F] Adjust prompt when nearby
     const dist = Math.hypot(pxCenter - t.x, pyCenter - (t.y - 45));
