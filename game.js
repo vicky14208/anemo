@@ -55,7 +55,7 @@ enterBtnEl.addEventListener('click', () => {
 });
 
 // World & Physics Constants
-const WORLD_WIDTH = 2200;
+const WORLD_WIDTH = 2800;
 const WORLD_HEIGHT = 620;
 const GRAVITY = 1350;
 const MOVE_ACCEL = 2200;
@@ -193,8 +193,8 @@ const platforms = [
 
   // Second wide gap (x: 1420 to 1650) with strong tailwind
   // Captain's Quarterdeck (Goal)
-  { x: 1650, y: 320, w: 550, h: 300, type: 'deck' },
-  { x: 1650, y: 300, w: 550, h: 20, type: 'plank' },
+  { x: 1650, y: 320, w: 1150, h: 300, type: 'deck' },
+  { x: 1650, y: 300, w: 1150, h: 20, type: 'plank' },
 ];
 
 // Moving Platforms (pulley lifts & drifting planks)
@@ -407,7 +407,7 @@ const signs = [
 
 // Goal: Captain's Helm
 const goal = {
-  x: 1960,
+  x: 2560,
   y: 230,
   w: 64,
   h: 70,
@@ -547,9 +547,9 @@ function update(dt) {
     markStep('jumped');
   }
 
-  // Gravity (check if player is inside an Anti-Gravity Zone — Level 4+)
+  // Gravity (check if player is inside an Anti-Gravity Zone — Levels 7, 8, 9, 10)
   let gravMult = 1;
-  if (currentLevel >= 4) {
+  if (currentLevel >= 7) {
     const pCx = player.x + player.w / 2;
     const pCy = player.y + player.h / 2;
     for (const agz of antiGravityZones) {
@@ -1002,8 +1002,8 @@ function drawWindZones() {
     ctx.setLineDash([]);
   }
 
-  // Anti-Gravity Zones (Level 4+)
-  if (currentLevel >= 4) {
+  // Anti-Gravity Zones (Levels 7, 8, 9, 10)
+  if (currentLevel >= 7) {
     for (const agz of antiGravityZones) {
     const isUp = agz.gravityDir < 0;
     ctx.fillStyle = isUp ? 'rgba(168, 85, 247, 0.16)' : 'rgba(100, 116, 139, 0.12)';
