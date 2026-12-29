@@ -630,7 +630,8 @@ function update(dt) {
     t.spin += (1.5 + reading * 0.14) * dt;
   }
   const allBallastSafe = ballastObjects.every((bo) => bo.locked);
-  exitDoor.unlocked = allEqual && allBallastSafe;
+  const allAnemoActive = anemometers.every((an) => an.active);
+  exitDoor.unlocked = allEqual && allBallastSafe && allAnemoActive;
   if (exitDoor.unlocked && exitDoor.openOffset < exitDoor.h) {
     exitDoor.openOffset = Math.min(exitDoor.h, exitDoor.openOffset + 120 * dt);
   }
