@@ -113,6 +113,31 @@ const platforms = [
   { x: 1650, y: 300, w: 550, h: 20, type: 'plank' },
 ];
 
+// Moving Platforms (pulley lifts & drifting planks)
+const movingPlatforms = [
+  { x: 710, y: 420, w: 110, h: 18, baseX: 710, baseY: 420, rangeX: 70, rangeY: 0, speed: 1.4, dx: 0, dy: 0 },
+  { x: 1440, y: 380, w: 110, h: 18, baseX: 1440, baseY: 380, rangeX: 0, rangeY: 85, speed: 1.6, dx: 0, dy: 0 },
+];
+
+// Simple Obstacles around the Wind Speed Towers (sea-urchin / spiked barnacle clusters)
+const obstacles = [
+  { x: 270, y: 510, w: 26, h: 20 },
+  { x: 400, y: 510, w: 26, h: 20 },
+  { x: 960, y: 510, w: 26, h: 20 },
+  { x: 1085, y: 510, w: 26, h: 20 },
+  { x: 1700, y: 280, w: 26, h: 20 },
+];
+
+// Locked Exit Door (unlocks when all 3 Wind Speed Towers are equalized)
+const exitDoor = {
+  x: 1885,
+  y: 200,
+  w: 28,
+  h: 100,
+  unlocked: false,
+  openOffset: 0,
+};
+
 // Wind Zones inside the sunken ship
 const windZones = [
   {
@@ -359,7 +384,10 @@ function update(dt) {
     player.vx = 0;
   }
 
-  for (const p of platforms) {
+  const allSolids = [...platforms, ...movingPlatforms];
+  if (!exitDoor.unlocked) allSolids.push(exitDoor);
+
+  for (const p of allSolids) {
     if (rectIntersect(player, p)) {
       if (player.vx > 0) {
         player.x = p.x - player.w;
@@ -375,16 +403,26 @@ function update(dt) {
   player.y += player.vy * dt;
   player.onGround = false;
 
-  for (const p of platforms) {
+  for (const p of allSolids) {
     if (rectIntersect(player, p)) {
       if (player.vy > 0) {
         player.y = p.y - player.h;
         player.vy = 0;
         player.onGround = true;
+        if (p.dx) player.x += p.dx;
+        if (p.dy) player.y += p.dy;
       } else if (player.vy < 0) {
         player.y = p.y + p.h;
         player.vy = 0;
       }
+    }
+  }
+
+  // Obstacle collision (respawn at start of stage)
+  for (const obs of obstacles) {
+    if (rectIntersect(player, obs)) {
+      resetGame();
+      break;
     }
   }
 
@@ -443,10 +481,27 @@ function update(dt) {
     }
   }
 
-  // Update wind speed towers
+  // Update wind speed towers & exit door
+  let allEqual = true;
+  const firstReading = getTowerReading(windTowers[0]);
   for (const t of windTowers) {
     const reading = getTowerReading(t);
+    if (reading !== firstReading) allEqual = false;
     t.spin += (1.5 + reading * 0.14) * dt;
+  }
+  exitDoor.unlocked = allEqual;
+  if (exitDoor.unlocked && exitDoor.openOffset < exitDoor.h) {
+    exitDoor.openOffset = Math.min(exitDoor.h, exitDoor.openOffset + 120 * dt);
+  }
+
+  // Update moving platforms
+  for (const mp of movingPlatforms) {
+    const prevX = mp.x;
+    const prevY = mp.y;
+    mp.x = mp.baseX + Math.sin(timeElapsed * mp.speed) * mp.rangeX;
+    mp.y = mp.baseY + Math.sin(timeElapsed * mp.speed) * mp.rangeY;
+    mp.dx = mp.x - prevX;
+    mp.dy = mp.y - prevY;
   }
 
   // Update bubbles
@@ -629,6 +684,42 @@ function drawPlatforms() {
       ctx.lineWidth = 2;
       ctx.strokeRect(p.x, p.y, p.w, p.h);
     }
+  }
+
+  // Moving Platforms
+  for (const mp of movingPlatforms) {
+    ctx.fillStyle = '#8c6239';
+    ctx.fillRect(mp.x, mp.y, mp.w, mp.h);
+    ctx.strokeStyle = '#f4c97a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(mp.x, mp.y, mp.w, mp.h);
+  }
+
+  // Obstacles (spiked barnacles)
+  for (const obs of obstacles) {
+    ctx.fillStyle = '#b83b2b';
+    ctx.beginPath();
+    ctx.moveTo(obs.x, obs.y + obs.h);
+    ctx.lineTo(obs.x + obs.w * 0.25, obs.y);
+    ctx.lineTo(obs.x + obs.w * 0.5, obs.y + obs.h * 0.6);
+    ctx.lineTo(obs.x + obs.w * 0.75, obs.y);
+    ctx.lineTo(obs.x + obs.w, obs.y + obs.h);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Locked Exit Door
+  const doorY = exitDoor.y - exitDoor.openOffset;
+  ctx.fillStyle = exitDoor.unlocked ? '#3d6b52' : '#5e2c24';
+  ctx.fillRect(exitDoor.x, doorY, exitDoor.w, exitDoor.h);
+  ctx.strokeStyle = exitDoor.unlocked ? '#7ee8a6' : '#f4c97a';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(exitDoor.x, doorY, exitDoor.w, exitDoor.h);
+  if (!exitDoor.unlocked) {
+    ctx.fillStyle = '#f4c97a';
+    ctx.font = 'bold 10px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('LOCKED', exitDoor.x + exitDoor.w / 2, exitDoor.y - 8);
   }
 
   // Tutorial Signs
