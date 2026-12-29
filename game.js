@@ -14,17 +14,31 @@ const levelSubtitleEl = document.getElementById('level-subtitle');
 const htpOverlayEl = document.getElementById('how-to-play-overlay');
 const enterBtnEl = document.getElementById('enter-btn');
 
+const pauseBtnEl = document.getElementById('pause-btn');
+
 let gameStarted = false;
+let isPaused = false;
 let currentLevel = 1;
-const MAX_LEVELS = 5;
+const MAX_LEVELS = 10;
 
 const levelNames = [
-  'Phases 1–4: Movement & Wind Currents',
-  'Phases 5–8: Anemometers & Wind Towers',
-  'Phases 9–12: Conveyors & Cannon Ballast',
-  'Phases 13–16: Anti-Gravity & Rotating Decks',
-  'Phases 17–20: Final Ship Escape',
+  'Deck & Wind Currents',
+  'Anemometers & Zero-Speed Fans',
+  'Fast Moving Blocks',
+  'Anti-Gravity Spaces',
+  'Rotating Ship Wheels',
+  'Wind Towers & Moving Blocks',
+  'Anti-Gravity & Rotating Decks',
+  'High-Speed Block Gauntlet',
+  'Mastery of Wind & Gravity',
+  "Captain's Final Escape",
 ];
+
+pauseBtnEl.addEventListener('click', () => {
+  if (!gameStarted) return;
+  isPaused = !isPaused;
+  pauseBtnEl.textContent = isPaused ? '▶ Resume' : '⏸ Pause';
+});
 
 function startLevel(lvl) {
   currentLevel = lvl;
@@ -755,14 +769,17 @@ function update(dt) {
     exitDoor.unlocked = true;
   }
 
-  // Update moving platforms
-  for (const mp of movingPlatforms) {
-    const prevX = mp.x;
-    const prevY = mp.y;
-    mp.x = mp.baseX + Math.sin(timeElapsed * mp.speed) * mp.rangeX;
-    mp.y = mp.baseY + Math.sin(timeElapsed * mp.speed) * mp.rangeY;
-    mp.dx = mp.x - prevX;
-    mp.dy = mp.y - prevY;
+  // Skip conveyors & cannon ballast; focus on wind, towers, anti-gravity & fast moving blocks
+  if (currentLevel >= 3) {
+    for (const mp of movingPlatforms) {
+      const speedMult = 1 + (currentLevel - 3) * 0.25;
+      const prevX = mp.x;
+      const prevY = mp.y;
+      mp.x = mp.baseX + Math.sin(timeElapsed * mp.speed * speedMult) * mp.rangeX;
+      mp.y = mp.baseY + Math.sin(timeElapsed * mp.speed * speedMult) * mp.rangeY;
+      mp.dx = mp.x - prevX;
+      mp.dy = mp.y - prevY;
+    }
   }
 
   // Update gravity-switching platforms

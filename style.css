@@ -234,6 +234,27 @@ body {
   color: #7de2ff;
 }
 
+#pause-btn {
+  position: absolute;
+  bottom: 10px;
+  left: 14px;
+  background: rgba(12, 24, 34, 0.88);
+  color: #f4c97a;
+  border: 1px solid #8c6239;
+  border-radius: 18px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 15;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+#pause-btn:hover {
+  background: rgba(24, 46, 64, 0.95);
+  transform: translateY(-1px);
+}
+
 #controls-bar {
   position: absolute;
   bottom: 10px;
