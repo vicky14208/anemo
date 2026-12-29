@@ -312,6 +312,7 @@ const ROTOR_ANGLES = [
   { deg: 30, mult: 0.75 },
   { deg: 45, mult: 0.5 },
   { deg: 60, mult: 0.25 },
+  { deg: 90, mult: 0 },
 ];
 
 const windTowers = [
@@ -327,6 +328,7 @@ function getTowerReading(t) {
 }
 
 function adjustNearestTower() {
+  if (currentLevel < 2) return;
   const px = player.x + player.w / 2;
   const py = player.y + player.h / 2;
   for (const t of windTowers) {
@@ -347,6 +349,7 @@ function adjustNearestTower() {
 }
 
 function activateNearestAnemometer() {
+  if (currentLevel < 2) return;
   const px = player.x + player.w / 2;
   const py = player.y + player.h / 2;
   for (let idx = 0; idx < anemometers.length; idx++) {
@@ -530,14 +533,16 @@ function update(dt) {
     markStep('jumped');
   }
 
-  // Gravity (check if player is inside an Anti-Gravity Zone)
+  // Gravity (check if player is inside an Anti-Gravity Zone — Level 4+)
   let gravMult = 1;
-  const pCx = player.x + player.w / 2;
-  const pCy = player.y + player.h / 2;
-  for (const agz of antiGravityZones) {
-    if (pCx >= agz.x && pCx <= agz.x + agz.w && pCy >= agz.y && pCy <= agz.y + agz.h) {
-      gravMult = agz.gravityDir * 0.65;
-      break;
+  if (currentLevel >= 4) {
+    const pCx = player.x + player.w / 2;
+    const pCy = player.y + player.h / 2;
+    for (const agz of antiGravityZones) {
+      if (pCx >= agz.x && pCx <= agz.x + agz.w && pCy >= agz.y && pCy <= agz.y + agz.h) {
+        gravMult = agz.gravityDir * 0.65;
+        break;
+      }
     }
   }
   player.vy += GRAVITY * gravMult * dt;
@@ -601,50 +606,53 @@ function update(dt) {
     }
   }
 
-  // Obstacle collision (respawn at start of stage)
-  for (const obs of obstacles) {
-    if (rectIntersect(player, obs)) {
-      resetGame();
-      break;
+  // Obstacle collision (Level 3+)
+  if (currentLevel >= 3) {
+    for (const obs of obstacles) {
+      if (rectIntersect(player, obs)) {
+        resetGame();
+        break;
+      }
     }
-  }
 
-  // Moving obstacle collision
-  for (const mo of movingObstacles) {
-    if (rectIntersect(player, mo)) {
-      resetGame();
-      break;
+    // Conveyor belt push when standing on belt
+    if (player.onGround) {
+      for (const c of conveyors) {
+        if (
+          player.x + player.w > c.x &&
+          player.x < c.x + c.w &&
+          Math.abs(player.y + player.h - c.y) < 16
+        ) {
+          player.x += c.dir * c.speed * dt;
+        }
+      }
     }
-  }
 
-  // Floating cannonball collision
-  for (const fc of floatingCannonballs) {
-    const box = { x: fc.x - fc.r, y: fc.y - fc.r, w: fc.r * 2, h: fc.r * 2 };
-    if (rectIntersect(player, box)) {
-      resetGame();
-      break;
-    }
-  }
-
-  // Conveyor belt push when standing on belt
-  if (player.onGround) {
-    for (const c of conveyors) {
-      if (
-        player.x + player.w > c.x &&
-        player.x < c.x + c.w &&
-        Math.abs(player.y + player.h - c.y) < 16
-      ) {
-        player.x += c.dir * c.speed * dt;
+    // Moving cannon ballast collision
+    for (const cb of cannonBallast) {
+      const box = { x: cb.x - cb.r, y: cb.y - cb.r, w: cb.r * 2, h: cb.r * 2 };
+      if (rectIntersect(player, box)) {
+        resetGame();
+        break;
       }
     }
   }
 
-  // Moving cannon ballast collision
-  for (const cb of cannonBallast) {
-    const box = { x: cb.x - cb.r, y: cb.y - cb.r, w: cb.r * 2, h: cb.r * 2 };
-    if (rectIntersect(player, box)) {
-      resetGame();
-      break;
+  // Moving obstacle & floating cannonball collision (Level 4+)
+  if (currentLevel >= 4) {
+    for (const mo of movingObstacles) {
+      if (rectIntersect(player, mo)) {
+        resetGame();
+        break;
+      }
+    }
+
+    for (const fc of floatingCannonballs) {
+      const box = { x: fc.x - fc.r, y: fc.y - fc.r, w: fc.r * 2, h: fc.r * 2 };
+      if (rectIntersect(player, box)) {
+        resetGame();
+        break;
+      }
     }
   }
 
@@ -721,11 +729,25 @@ function update(dt) {
     for (const t of windTowers) {
       const reading = getTowerReading(t);
       if (reading !== firstReading) allEqual = false;
-      t.spin += (1.5 + reading * 0.14) * dt;
+      t.spin += (reading === 0 ? 0 : 1.5 + reading * 0.14) * dt;
+
+      // On Level 2, if a fan's speed is not 0, crossing it resets the player
+      if (
+        currentLevel === 2 &&
+        reading > 0 &&
+        Math.abs(player.x + player.w / 2 - t.x) < 22 &&
+        player.y + player.h > t.y - 100 &&
+        player.y < t.y
+      ) {
+        resetGame();
+      }
     }
+
     const allBallastSafe = currentLevel < 3 || ballastObjects.every((bo) => bo.locked);
-    const allAnemoActive = currentLevel < 5 || anemometers.every((an) => an.active);
-    exitDoor.unlocked = allEqual && allBallastSafe && allAnemoActive;
+    const allAnemoActive = (currentLevel === 2 || currentLevel >= 5) ? anemometers.every((an) => an.active) : true;
+    const towersSolved = currentLevel === 2 ? windTowers.every((tw) => getTowerReading(tw) === 0) : allEqual;
+
+    exitDoor.unlocked = towersSolved && allBallastSafe && allAnemoActive;
     if (exitDoor.unlocked && exitDoor.openOffset < exitDoor.h) {
       exitDoor.openOffset = Math.min(exitDoor.h, exitDoor.openOffset + 120 * dt);
     }
