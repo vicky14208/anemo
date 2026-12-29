@@ -13,6 +13,7 @@ const stepMoveEl = document.getElementById('step-move');
 const stepJumpEl = document.getElementById('step-jump');
 const stepWindEl = document.getElementById('step-wind');
 const stepTowersEl = document.getElementById('step-towers');
+const stepBallastEl = document.getElementById('step-ballast');
 const stepGoalEl = document.getElementById('step-goal');
 
 // World & Physics Constants
@@ -59,6 +60,7 @@ const tutorial = {
   jumped: false,
   rodeWind: false,
   equalizedTowers: false,
+  placedBallast: false,
   reachedGoal: false,
 };
 
@@ -140,6 +142,17 @@ const cannonBallast = [
   { beltIdx: 0, x: 270, y: 494, r: 12 },
   { beltIdx: 1, x: 1210, y: 494, r: 12 },
   { beltIdx: 1, x: 1320, y: 494, r: 12 },
+];
+
+// Transportable Cannon Ballast Objects & Target Sockets
+const ballastTargets = [
+  { id: 'B1', x: 580, y: 502, w: 32, h: 28 },
+  { id: 'B2', x: 990, y: 502, w: 32, h: 28 },
+];
+
+const ballastObjects = [
+  { id: 'B1', x: 195, y: 502, w: 28, h: 28, locked: false },
+  { id: 'B2', x: 1290, y: 502, w: 28, h: 28, locked: false },
 ];
 
 // Locked Exit Door (unlocks when all 3 Wind Speed Towers are equalized)
@@ -552,6 +565,45 @@ function update(dt) {
     if (c.dir < 0 && cb.x < c.x + cb.r) cb.x = c.x + c.w - cb.r;
   }
 
+  // Update transportable cannon ballast objects (conveyors + wind pressure + player push)
+  let allBallastPlaced = true;
+  for (const bo of ballastObjects) {
+    if (bo.locked) continue;
+    allBallastPlaced = false;
+
+    // Conveyor movement
+    for (const c of conveyors) {
+      if (bo.x + bo.w > c.x && bo.x < c.x + c.w && Math.abs(bo.y + bo.h - c.y) < 20) {
+        bo.x += c.dir * c.speed * 0.75 * dt;
+      }
+    }
+
+    // Wind pressure
+    const bw = getWindAt(bo.x + bo.w / 2, bo.y + bo.h / 2);
+    if (bw.active) {
+      bo.x += bw.vx * 0.25 * dt;
+    }
+
+    // Player push
+    if (rectIntersect(player, bo)) {
+      bo.x += Math.sign(player.vx || player.facing) * 140 * dt;
+    }
+
+    // Clamp to deck bounds
+    bo.x = Math.max(40, Math.min(WORLD_WIDTH - 60, bo.x));
+
+    // Check target socket
+    const target = ballastTargets.find((t) => t.id === bo.id);
+    if (target && Math.abs(bo.x - target.x) < 18) {
+      bo.x = target.x + 2;
+      bo.y = target.y;
+      bo.locked = true;
+    }
+  }
+  if (allBallastPlaced) {
+    markStep(stepBallastEl, 'placedBallast');
+  }
+
   // Update bubbles
   for (const b of bubbles) {
     b.y -= b.speed * dt;
@@ -779,6 +831,32 @@ function drawPlatforms() {
     ctx.strokeStyle = '#7de2ff';
     ctx.lineWidth = 1.5;
     ctx.stroke();
+  }
+
+  // Ballast Target Sockets
+  for (const bt of ballastTargets) {
+    ctx.strokeStyle = '#7ee8a6';
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bt.x, bt.y, bt.w, bt.h);
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#7ee8a6';
+    ctx.font = 'bold 10px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(bt.id, bt.x + bt.w / 2, bt.y - 5);
+  }
+
+  // Transportable Cannon Ballast Objects
+  for (const bo of ballastObjects) {
+    ctx.fillStyle = bo.locked ? '#3d6b52' : '#4a3f35';
+    ctx.fillRect(bo.x, bo.y, bo.w, bo.h);
+    ctx.strokeStyle = bo.locked ? '#7ee8a6' : '#f4c97a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bo.x, bo.y, bo.w, bo.h);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(bo.id, bo.x + bo.w / 2, bo.y + 18);
   }
 
   // Obstacles (spiked barnacles)
