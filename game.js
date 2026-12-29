@@ -154,10 +154,10 @@ const obstacles = [
   { x: 1700, y: 280, w: 26, h: 20 },
 ];
 
-// Moving Conveyor Belts transporting cannon ballast
+// Fast Conveyor Belts transporting heavy cannon ballast in different directions
 const conveyors = [
-  { x: 160, y: 518, w: 170, h: 12, dir: 1, speed: 95 },
-  { x: 1160, y: 518, w: 220, h: 12, dir: -1, speed: 115 },
+  { x: 160, y: 518, w: 170, h: 12, dir: 1, speed: 165 },
+  { x: 1160, y: 518, w: 220, h: 12, dir: -1, speed: 185 },
 ];
 
 // Moving Cannon Ballast obstacles riding the conveyors
@@ -1100,8 +1100,10 @@ function drawPlatforms() {
     ctx.fillText(bo.id, bo.x + bo.w / 2, bo.y + 18);
   }
 
-  // Obstacles (spiked barnacles)
+  // Obstacles (spiked barnacles — Dangerous Areas)
   for (const obs of obstacles) {
+    ctx.fillStyle = 'rgba(184, 59, 43, 0.22)';
+    ctx.fillRect(obs.x - 6, obs.y - 14, obs.w + 12, obs.h + 14);
     ctx.fillStyle = '#b83b2b';
     ctx.beginPath();
     ctx.moveTo(obs.x, obs.y + obs.h);
