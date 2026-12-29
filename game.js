@@ -125,6 +125,12 @@ const movingPlatforms = [
   { x: 1440, y: 380, w: 110, h: 18, baseX: 1440, baseY: 380, rangeX: 0, rangeY: 85, speed: 1.6, dx: 0, dy: 0 },
 ];
 
+// Gravity-Switching Platforms (bridge dangerous gaps when linked anemometer is active)
+const gravityPlatforms = [
+  { x: 720, y: 490, w: 120, h: 18, normalY: 490, reverseY: 290, anemoIdx: 0, dy: 0 },
+  { x: 1470, y: 480, w: 120, h: 18, normalY: 480, reverseY: 240, anemoIdx: 2, dy: 0 },
+];
+
 // Rotating Platforms (spinning ship-wheel paddle platforms)
 const rotatingPlatforms = [
   { cx: 530, cy: 430, radius: 58, angle: 0, speed: 1.1, blades: 3, bladeW: 52, bladeH: 14 },
@@ -465,7 +471,7 @@ function update(dt) {
     player.vx = 0;
   }
 
-  const allSolids = [...platforms, ...movingPlatforms];
+  const allSolids = [...platforms, ...movingPlatforms, ...gravityPlatforms];
   // Add rotating platform blades as solid platforms
   for (const rp of rotatingPlatforms) {
     for (let i = 0; i < rp.blades; i++) {
@@ -632,6 +638,15 @@ function update(dt) {
     mp.y = mp.baseY + Math.sin(timeElapsed * mp.speed) * mp.rangeY;
     mp.dx = mp.x - prevX;
     mp.dy = mp.y - prevY;
+  }
+
+  // Update gravity-switching platforms
+  for (const gp of gravityPlatforms) {
+    const prevY = gp.y;
+    const isReverse = anemometers[gp.anemoIdx] && anemometers[gp.anemoIdx].active;
+    const targetY = isReverse ? gp.reverseY : gp.normalY;
+    gp.y += (targetY - gp.y) * Math.min(1, dt * 4);
+    gp.dy = gp.y - prevY;
   }
 
   // Update rotating platforms & moving obstacles
@@ -944,6 +959,21 @@ function drawPlatforms() {
     ctx.strokeStyle = '#f4c97a';
     ctx.lineWidth = 2;
     ctx.strokeRect(mp.x, mp.y, mp.w, mp.h);
+  }
+
+  // Gravity-Switching Platforms
+  for (const gp of gravityPlatforms) {
+    const isReverse = anemometers[gp.anemoIdx] && anemometers[gp.anemoIdx].active;
+    ctx.fillStyle = isReverse ? '#581c87' : '#334155';
+    ctx.fillRect(gp.x, gp.y, gp.w, gp.h);
+    ctx.strokeStyle = isReverse ? '#d8b4fe' : '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(gp.x, gp.y, gp.w, gp.h);
+
+    ctx.fillStyle = isReverse ? '#e9d5ff' : '#cbd5e1';
+    ctx.font = 'bold 9px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(isReverse ? 'REV GRAV ↑' : 'NORM GRAV ↓', gp.x + gp.w / 2, gp.y + 12);
   }
 
   // Rotating Platforms
