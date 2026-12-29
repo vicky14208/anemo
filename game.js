@@ -128,6 +128,20 @@ const obstacles = [
   { x: 1700, y: 280, w: 26, h: 20 },
 ];
 
+// Moving Conveyor Belts transporting cannon ballast
+const conveyors = [
+  { x: 160, y: 518, w: 170, h: 12, dir: 1, speed: 95 },
+  { x: 1160, y: 518, w: 220, h: 12, dir: -1, speed: 115 },
+];
+
+// Moving Cannon Ballast obstacles riding the conveyors
+const cannonBallast = [
+  { beltIdx: 0, x: 180, y: 494, r: 12 },
+  { beltIdx: 0, x: 270, y: 494, r: 12 },
+  { beltIdx: 1, x: 1210, y: 494, r: 12 },
+  { beltIdx: 1, x: 1320, y: 494, r: 12 },
+];
+
 // Locked Exit Door (unlocks when all 3 Wind Speed Towers are equalized)
 const exitDoor = {
   x: 1885,
@@ -426,6 +440,28 @@ function update(dt) {
     }
   }
 
+  // Conveyor belt push when standing on belt
+  if (player.onGround) {
+    for (const c of conveyors) {
+      if (
+        player.x + player.w > c.x &&
+        player.x < c.x + c.w &&
+        Math.abs(player.y + player.h - c.y) < 16
+      ) {
+        player.x += c.dir * c.speed * dt;
+      }
+    }
+  }
+
+  // Moving cannon ballast collision
+  for (const cb of cannonBallast) {
+    const box = { x: cb.x - cb.r, y: cb.y - cb.r, w: cb.r * 2, h: cb.r * 2 };
+    if (rectIntersect(player, box)) {
+      resetGame();
+      break;
+    }
+  }
+
   // Respawn if fallen into the abyss
   if (player.y > WORLD_HEIGHT + 80) {
     resetGame();
@@ -502,6 +538,14 @@ function update(dt) {
     mp.y = mp.baseY + Math.sin(timeElapsed * mp.speed) * mp.rangeY;
     mp.dx = mp.x - prevX;
     mp.dy = mp.y - prevY;
+  }
+
+  // Update cannon ballast on conveyors
+  for (const cb of cannonBallast) {
+    const c = conveyors[cb.beltIdx];
+    cb.x += c.dir * c.speed * dt;
+    if (c.dir > 0 && cb.x > c.x + c.w - cb.r) cb.x = c.x + cb.r;
+    if (c.dir < 0 && cb.x < c.x + cb.r) cb.x = c.x + c.w - cb.r;
   }
 
   // Update bubbles
@@ -693,6 +737,34 @@ function drawPlatforms() {
     ctx.strokeStyle = '#f4c97a';
     ctx.lineWidth = 2;
     ctx.strokeRect(mp.x, mp.y, mp.w, mp.h);
+  }
+
+  // Conveyor Belts with directional chevrons
+  for (const c of conveyors) {
+    ctx.fillStyle = '#243440';
+    ctx.fillRect(c.x, c.y, c.w, c.h);
+    ctx.strokeStyle = '#8fb0c0';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(c.x, c.y, c.w, c.h);
+
+    ctx.fillStyle = '#f4c97a';
+    ctx.font = 'bold 10px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    const offset = ((timeElapsed * c.speed * c.dir) % 24 + 24) % 24;
+    for (let x = c.x + 12 + offset; x < c.x + c.w - 8; x += 24) {
+      ctx.fillText(c.dir > 0 ? '›' : '‹', x, c.y + 9);
+    }
+  }
+
+  // Moving Cannon Ballast
+  for (const cb of cannonBallast) {
+    ctx.fillStyle = '#1b242b';
+    ctx.beginPath();
+    ctx.arc(cb.x, cb.y, cb.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7de2ff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
   }
 
   // Obstacles (spiked barnacles)
