@@ -1369,11 +1369,11 @@ function drawVictoryBanner() {
   ctx.fillStyle = '#f4c97a';
   ctx.font = 'bold 24px Segoe UI, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('⚓ Tutorial Complete!', canvas.width / 2, canvas.height / 2 - 10);
+  ctx.fillText('⚓ Next Ship Section Unlocked!', canvas.width / 2, canvas.height / 2 - 10);
 
   ctx.fillStyle = '#c2dae6';
   ctx.font = '14px Segoe UI, sans-serif';
-  ctx.fillText('Press R to replay the sunken ship stage.', canvas.width / 2, canvas.height / 2 + 24);
+  ctx.fillText('All mechanisms balanced. Press R to replay.', canvas.width / 2, canvas.height / 2 + 24);
 }
 
 let lastTime = performance.now();
