@@ -575,7 +575,6 @@ function update(dt) {
   }
 
   const allSolids = [...platforms];
-  if (currentLevel >= 3) allSolids.push(...movingPlatforms);
   if (currentLevel >= 4) {
     allSolids.push(...gravityPlatforms);
     for (const rp of rotatingPlatforms) {
@@ -975,13 +974,7 @@ function drawBackground() {
     ctx.stroke();
   }
 
-  // Ambient bubbles
-  ctx.fillStyle = 'rgba(175, 235, 255, 0.28)';
-  for (const b of bubbles) {
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  // Ambient bubbles removed per user request
 
   ctx.restore();
 }
