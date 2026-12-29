@@ -1,0 +1,742 @@
+// Anemo — 2D Sunken Pirate Ship Tutorial Stage
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const anemoCanvas = document.getElementById('anemoGauge');
+const anemoCtx = anemoCanvas.getContext('2d');
+
+const speedValEl = document.getElementById('wind-speed-val');
+const dirValEl = document.getElementById('wind-dir-val');
+
+const stepMoveEl = document.getElementById('step-move');
+const stepJumpEl = document.getElementById('step-jump');
+const stepWindEl = document.getElementById('step-wind');
+const stepGoalEl = document.getElementById('step-goal');
+
+// World & Physics Constants
+const WORLD_WIDTH = 2200;
+const WORLD_HEIGHT = 620;
+const GRAVITY = 1350;
+const MOVE_ACCEL = 2200;
+const MAX_SPEED = 270;
+const FRICTION = 1800;
+const JUMP_FORCE = -540;
+const COYOTE_TIME = 0.12;
+const JUMP_BUFFER = 0.12;
+
+// Input State
+const keys = {
+  left: false,
+  right: false,
+  jump: false,
+  jumpPressed: false,
+};
+
+window.addEventListener('keydown', (e) => {
+  if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = true;
+  if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = true;
+  if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
+    if (!keys.jump) keys.jumpPressed = true;
+    keys.jump = true;
+    e.preventDefault();
+  }
+  if (e.code === 'KeyR') resetGame();
+});
+
+window.addEventListener('keyup', (e) => {
+  if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = false;
+  if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = false;
+  if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) keys.jump = false;
+});
+
+// Tutorial Progress
+const tutorial = {
+  moved: false,
+  jumped: false,
+  rodeWind: false,
+  reachedGoal: false,
+};
+
+function markStep(el, key) {
+  if (!tutorial[key]) {
+    tutorial[key] = true;
+    el.classList.add('done');
+    el.querySelector('.box').textContent = '☑';
+  }
+}
+
+// Player
+const player = {
+  x: 90,
+  y: 440,
+  w: 30,
+  h: 44,
+  vx: 0,
+  vy: 0,
+  onGround: false,
+  coyoteTimer: 0,
+  jumpBufferTimer: 0,
+  facing: 1,
+  inWind: false,
+};
+
+// Platforms (Sunken Pirate Ship Deck, Crates, Broken Mast, Rigging)
+const platforms = [
+  // Lower hull floor (left section)
+  { x: 0, y: 530, w: 680, h: 90, type: 'deck' },
+  // Cargo crates (step up)
+  { x: 280, y: 470, w: 70, h: 60, type: 'crate' },
+  { x: 420, y: 420, w: 80, h: 110, type: 'crate' },
+  // Mid-deck platform
+  { x: 560, y: 360, w: 180, h: 24, type: 'plank' },
+
+  // Hull breach gap here (x: 680 to 920) — bridged by Updraft + Tailwind!
+  // Broken mast platform
+  { x: 850, y: 270, w: 170, h: 24, type: 'mast' },
+
+  // Lower sunken floor after gap
+  { x: 920, y: 530, w: 500, h: 90, type: 'deck' },
+  // Barrel stack
+  { x: 1080, y: 465, w: 65, h: 65, type: 'crate' },
+
+  // High rigging / crow's nest bridge
+  { x: 1160, y: 210, w: 220, h: 22, type: 'plank' },
+
+  // Second wide gap (x: 1420 to 1650) with strong tailwind
+  // Captain's Quarterdeck (Goal)
+  { x: 1650, y: 320, w: 550, h: 300, type: 'deck' },
+  { x: 1650, y: 300, w: 550, h: 20, type: 'plank' },
+];
+
+// Wind Zones inside the sunken ship
+const windZones = [
+  {
+    x: 660,
+    y: 190,
+    w: 170,
+    h: 340,
+    vx: 60,
+    vy: -620, // Updraft from hull vent
+    label: 'Updraft',
+    color: 'rgba(100, 225, 255, 0.16)',
+  },
+  {
+    x: 1000,
+    y: 140,
+    w: 180,
+    h: 160,
+    vx: 260,
+    vy: -140, // Diagonal boost to rigging
+    label: 'NE Gust',
+    color: 'rgba(120, 240, 220, 0.14)',
+  },
+  {
+    x: 1380,
+    y: 150,
+    w: 290,
+    h: 220,
+    vx: 440,
+    vy: -80, // Strong tailwind across the breach
+    label: 'Tailwind',
+    color: 'rgba(90, 210, 255, 0.18)',
+  },
+];
+
+// In-world Anemometers (mounted near wind zones)
+const anemometers = [
+  { x: 640, y: 530, angle: 0, speed: 0 },
+  { x: 900, y: 270, angle: 0, speed: 0 },
+  { x: 1350, y: 210, angle: 0, speed: 0 },
+  { x: 1700, y: 300, angle: 0, speed: 0 },
+];
+
+// Wind Indicator Pennants / Seaweed Banners
+const pennants = [
+  { x: 200, y: 120, len: 55, phase: 0 },
+  { x: 690, y: 180, len: 65, phase: 1.2 },
+  { x: 1040, y: 130, len: 60, phase: 2.4 },
+  { x: 1460, y: 140, len: 70, phase: 0.7 },
+  { x: 1850, y: 130, len: 60, phase: 1.9 },
+];
+
+// In-world Tutorial Signs
+const signs = [
+  { x: 95, y: 470, title: 'MOVE', text: 'A / D or ← / →' },
+  { x: 350, y: 410, title: 'JUMP', text: 'Space / W / ↑' },
+  { x: 610, y: 300, title: 'UPDRAFT', text: 'Ride the current!' },
+  { x: 1230, y: 150, title: 'ANEMOMETER', text: 'Check wind speed' },
+];
+
+// Goal: Captain's Helm
+const goal = {
+  x: 1960,
+  y: 230,
+  w: 64,
+  h: 70,
+};
+
+// Particles: ambient bubbles + wind stream streaks
+const bubbles = Array.from({ length: 45 }, () => ({
+  x: Math.random() * WORLD_WIDTH,
+  y: Math.random() * WORLD_HEIGHT,
+  r: 2 + Math.random() * 4,
+  speed: 18 + Math.random() * 28,
+  wobble: Math.random() * Math.PI * 2,
+}));
+
+const windParticles = [];
+for (const wz of windZones) {
+  for (let i = 0; i < 22; i++) {
+    windParticles.push({
+      zone: wz,
+      x: wz.x + Math.random() * wz.w,
+      y: wz.y + Math.random() * wz.h,
+      len: 14 + Math.random() * 20,
+      alpha: 0.25 + Math.random() * 0.5,
+    });
+  }
+}
+
+let cameraX = 0;
+let hudAnemoAngle = 0;
+let currentWindVx = 0;
+let currentWindVy = 0;
+let timeElapsed = 0;
+
+function resetGame() {
+  player.x = 90;
+  player.y = 440;
+  player.vx = 0;
+  player.vy = 0;
+  player.onGround = false;
+  player.coyoteTimer = 0;
+  player.jumpBufferTimer = 0;
+  cameraX = 0;
+}
+
+function getWindAt(x, y) {
+  let vx = 0;
+  let vy = 0;
+  let active = false;
+  for (const wz of windZones) {
+    if (x >= wz.x && x <= wz.x + wz.w && y >= wz.y && y <= wz.y + wz.h) {
+      vx += wz.vx;
+      vy += wz.vy;
+      active = true;
+    }
+  }
+  return { vx, vy, active };
+}
+
+function rectIntersect(a, b) {
+  return (
+    a.x < b.x + b.w &&
+    a.x + a.w > b.x &&
+    a.y < b.y + b.h &&
+    a.y + a.h > b.y
+  );
+}
+
+function update(dt) {
+  timeElapsed += dt;
+
+  // Horizontal movement
+  if (keys.left) {
+    player.vx -= MOVE_ACCEL * dt;
+    player.facing = -1;
+    markStep(stepMoveEl, 'moved');
+  } else if (keys.right) {
+    player.vx += MOVE_ACCEL * dt;
+    player.facing = 1;
+    markStep(stepMoveEl, 'moved');
+  } else {
+    // Friction
+    if (Math.abs(player.vx) <= FRICTION * dt) {
+      player.vx = 0;
+    } else {
+      player.vx -= Math.sign(player.vx) * FRICTION * dt;
+    }
+  }
+
+  // Clamp horizontal speed (allow wind to push faster)
+  const wind = getWindAt(player.x + player.w / 2, player.y + player.h / 2);
+  player.inWind = wind.active;
+  if (wind.active) {
+    markStep(stepWindEl, 'rodeWind');
+    player.vx += wind.vx * 1.4 * dt;
+    player.vy += wind.vy * 1.5 * dt;
+  } else {
+    if (player.vx > MAX_SPEED) player.vx = MAX_SPEED;
+    if (player.vx < -MAX_SPEED) player.vx = -MAX_SPEED;
+  }
+
+  // Coyote time & jump buffer
+  if (player.onGround) {
+    player.coyoteTimer = COYOTE_TIME;
+  } else {
+    player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+  }
+
+  if (keys.jumpPressed) {
+    player.jumpBufferTimer = JUMP_BUFFER;
+    keys.jumpPressed = false;
+  } else {
+    player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+  }
+
+  if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
+    player.vy = JUMP_FORCE;
+    player.onGround = false;
+    player.coyoteTimer = 0;
+    player.jumpBufferTimer = 0;
+    markStep(stepJumpEl, 'jumped');
+  }
+
+  // Gravity
+  player.vy += GRAVITY * dt;
+  if (player.vy > 750) player.vy = 750;
+  if (player.vy < -650) player.vy = -650;
+
+  // Move X & resolve collisions
+  player.x += player.vx * dt;
+  if (player.x < 0) {
+    player.x = 0;
+    player.vx = 0;
+  }
+  if (player.x + player.w > WORLD_WIDTH) {
+    player.x = WORLD_WIDTH - player.w;
+    player.vx = 0;
+  }
+
+  for (const p of platforms) {
+    if (rectIntersect(player, p)) {
+      if (player.vx > 0) {
+        player.x = p.x - player.w;
+        player.vx = 0;
+      } else if (player.vx < 0) {
+        player.x = p.x + p.w;
+        player.vx = 0;
+      }
+    }
+  }
+
+  // Move Y & resolve collisions
+  player.y += player.vy * dt;
+  player.onGround = false;
+
+  for (const p of platforms) {
+    if (rectIntersect(player, p)) {
+      if (player.vy > 0) {
+        player.y = p.y - player.h;
+        player.vy = 0;
+        player.onGround = true;
+      } else if (player.vy < 0) {
+        player.y = p.y + p.h;
+        player.vy = 0;
+      }
+    }
+  }
+
+  // Respawn if fallen into the abyss
+  if (player.y > WORLD_HEIGHT + 80) {
+    resetGame();
+  }
+
+  // Goal check
+  if (rectIntersect(player, goal)) {
+    markStep(stepGoalEl, 'reachedGoal');
+  }
+
+  // Smooth camera follow
+  const targetCamX = Math.max(0, Math.min(WORLD_WIDTH - canvas.width, player.x - canvas.width * 0.38));
+  cameraX += (targetCamX - cameraX) * Math.min(1, dt * 7);
+
+  // Update HUD anemometer values
+  currentWindVx += (wind.vx - currentWindVx) * Math.min(1, dt * 8);
+  currentWindVy += (wind.vy - currentWindVy) * Math.min(1, dt * 8);
+  const windMag = Math.hypot(currentWindVx, currentWindVy);
+  const knots = Math.round(windMag / 15);
+  hudAnemoAngle += (1.2 + windMag * 0.025) * dt;
+
+  speedValEl.textContent = `${knots} kt`;
+  if (knots < 2) {
+    dirValEl.textContent = 'Calm';
+  } else {
+    const angle = Math.atan2(currentWindVy, currentWindVx);
+    const deg = Math.round((angle * 180) / Math.PI);
+    if (deg >= -120 && deg <= -60) dirValEl.textContent = 'Updraft ↑';
+    else if (deg > -60 && deg < 30) dirValEl.textContent = 'East →';
+    else if (deg >= 30 && deg <= 120) dirValEl.textContent = 'Down ↓';
+    else dirValEl.textContent = 'West ←';
+  }
+
+  // Update in-world anemometers
+  for (const a of anemometers) {
+    const localWind = getWindAt(a.x, a.y - 30);
+    const mag = Math.hypot(localWind.vx, localWind.vy);
+    a.speed = 1.5 + mag * 0.03;
+    a.angle += a.speed * dt;
+  }
+
+  // Update bubbles
+  for (const b of bubbles) {
+    b.y -= b.speed * dt;
+    b.wobble += dt * 2;
+    b.x += Math.sin(b.wobble) * 10 * dt;
+    if (b.y < -10) {
+      b.y = WORLD_HEIGHT + 10;
+      b.x = Math.random() * WORLD_WIDTH;
+    }
+  }
+
+  // Update wind particles
+  for (const wp of windParticles) {
+    const wz = wp.zone;
+    wp.x += wz.vx * 0.65 * dt;
+    wp.y += wz.vy * 0.65 * dt;
+    if (wp.x > wz.x + wz.w) wp.x = wz.x;
+    if (wp.x < wz.x) wp.x = wz.x + wz.w;
+    if (wp.y > wz.y + wz.h) wp.y = wz.y;
+    if (wp.y < wz.y) wp.y = wz.y + wz.h;
+  }
+}
+
+function drawBackground() {
+  // Deep underwater gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
+  grad.addColorStop(0, '#0a2738');
+  grad.addColorStop(0.55, '#071b27');
+  grad.addColorStop(1, '#041018');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+
+  // Wooden ship hull ribs in background
+  ctx.strokeStyle = 'rgba(72, 46, 28, 0.45)';
+  ctx.lineWidth = 18;
+  for (let x = 80; x < WORLD_WIDTH; x += 220) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.quadraticCurveTo(x + 30, 310, x, WORLD_HEIGHT);
+    ctx.stroke();
+  }
+
+  // Horizontal hull planks
+  ctx.strokeStyle = 'rgba(42, 28, 18, 0.35)';
+  ctx.lineWidth = 2;
+  for (let y = 70; y < WORLD_HEIGHT; y += 55) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(WORLD_WIDTH, y);
+    ctx.stroke();
+  }
+
+  // Portholes with faint light rays
+  for (let x = 220; x < WORLD_WIDTH; x += 440) {
+    // Light ray
+    const rayGrad = ctx.createLinearGradient(x, 120, x + 90, 420);
+    rayGrad.addColorStop(0, 'rgba(110, 220, 255, 0.12)');
+    rayGrad.addColorStop(1, 'rgba(110, 220, 255, 0)');
+    ctx.fillStyle = rayGrad;
+    ctx.beginPath();
+    ctx.moveTo(x - 24, 120);
+    ctx.lineTo(x + 24, 120);
+    ctx.lineTo(x + 140, 450);
+    ctx.lineTo(x - 60, 450);
+    ctx.closePath();
+    ctx.fill();
+
+    // Porthole frame
+    ctx.fillStyle = '#113a4d';
+    ctx.beginPath();
+    ctx.arc(x, 120, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#6b4c2b';
+    ctx.stroke();
+  }
+
+  // Ambient bubbles
+  ctx.fillStyle = 'rgba(175, 235, 255, 0.28)';
+  for (const b of bubbles) {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawWindZones() {
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+
+  for (const wz of windZones) {
+    ctx.fillStyle = wz.color;
+    ctx.fillRect(wz.x, wz.y, wz.w, wz.h);
+
+    // Subtle dashed border
+    ctx.strokeStyle = 'rgba(125, 226, 255, 0.25)';
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(wz.x, wz.y, wz.w, wz.h);
+    ctx.setLineDash([]);
+  }
+
+  // Wind stream particles
+  ctx.lineCap = 'round';
+  for (const wp of windParticles) {
+    const wz = wp.zone;
+    const mag = Math.hypot(wz.vx, wz.vy) || 1;
+    const dx = (wz.vx / mag) * wp.len;
+    const dy = (wz.vy / mag) * wp.len;
+
+    ctx.strokeStyle = `rgba(145, 235, 255, ${wp.alpha})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(wp.x, wp.y);
+    ctx.lineTo(wp.x + dx, wp.y + dy);
+    ctx.stroke();
+  }
+
+  // Hanging Pennant Wind Indicators
+  for (const pen of pennants) {
+    const w = getWindAt(pen.x, pen.y);
+    const sway = Math.sin(timeElapsed * 4 + pen.phase) * 8;
+    const dx = w.active ? Math.sign(w.vx) * 28 + sway * 0.4 : 12 + sway;
+    const dy = w.active ? Math.max(-25, Math.min(25, w.vy * 0.05)) : 28;
+
+    // Rope
+    ctx.strokeStyle = '#8c6239';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pen.x, 0);
+    ctx.lineTo(pen.x, pen.y);
+    ctx.stroke();
+
+    // Tattered cloth pennant
+    ctx.fillStyle = '#c84b31';
+    ctx.beginPath();
+    ctx.moveTo(pen.x, pen.y);
+    ctx.lineTo(pen.x + dx, pen.y + dy * 0.5);
+    ctx.lineTo(pen.x + dx * 0.7, pen.y + dy);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawPlatforms() {
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+
+  for (const p of platforms) {
+    if (p.type === 'deck') {
+      ctx.fillStyle = '#4a3121';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = '#6b472f';
+      ctx.fillRect(p.x, p.y, p.w, 10);
+    } else if (p.type === 'crate') {
+      ctx.fillStyle = '#734b2c';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.strokeStyle = '#3d2514';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+      // Cross brace
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + p.w, p.y + p.h);
+      ctx.stroke();
+    } else {
+      // Plank or mast
+      ctx.fillStyle = '#7c5334';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.strokeStyle = '#3d2514';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+    }
+  }
+
+  // Tutorial Signs
+  for (const s of signs) {
+    ctx.fillStyle = 'rgba(20, 32, 42, 0.85)';
+    ctx.strokeStyle = '#a87a48';
+    ctx.lineWidth = 2;
+    ctx.fillRect(s.x - 55, s.y - 42, 110, 38);
+    ctx.strokeRect(s.x - 55, s.y - 42, 110, 38);
+
+    ctx.fillStyle = '#f4c97a';
+    ctx.font = 'bold 11px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(s.title, s.x, s.y - 26);
+
+    ctx.fillStyle = '#d7ecf2';
+    ctx.font = '11px Segoe UI, sans-serif';
+    ctx.fillText(s.text, s.x, s.y - 11);
+  }
+
+  // In-world Anemometers
+  for (const a of anemometers) {
+    // Post
+    ctx.strokeStyle = '#b58d52';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(a.x, a.y - 42);
+    ctx.stroke();
+
+    // Spinning cups
+    const cx = a.x;
+    const cy = a.y - 44;
+    for (let i = 0; i < 3; i++) {
+      const ang = a.angle + (i * Math.PI * 2) / 3;
+      const armX = cx + Math.cos(ang) * 14;
+      const armY = cy + Math.sin(ang) * 5; // perspective ellipse
+      ctx.strokeStyle = '#d9b372';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(armX, armY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f4c97a';
+      ctx.beginPath();
+      ctx.arc(armX, armY, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Goal: Captain's Helm
+  const gx = goal.x + goal.w / 2;
+  const gy = goal.y + goal.h / 2;
+  ctx.strokeStyle = '#c89b54';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(gx, gy, 24, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < 8; i++) {
+    const ang = (i * Math.PI) / 4 + timeElapsed * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + Math.cos(ang) * 32, gy + Math.sin(ang) * 32);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#f4c97a';
+  ctx.font = 'bold 12px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText("CAPTAIN'S HELM", gx, goal.y - 12);
+
+  ctx.restore();
+}
+
+function drawPlayer() {
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+
+  const px = player.x;
+  const py = player.y;
+
+  // Diver / Pirate silhouette
+  ctx.fillStyle = player.inWind ? '#7de2ff' : '#e8b86d';
+  ctx.fillRect(px, py + 12, player.w, player.h - 12);
+
+  // Head / Pirate bandana
+  ctx.fillStyle = '#f2d3b1';
+  ctx.beginPath();
+  ctx.arc(px + player.w / 2, py + 10, 10, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#b83b2b';
+  ctx.fillRect(px + 4, py + 1, player.w - 8, 6);
+
+  // Eye
+  ctx.fillStyle = '#1b2631';
+  const eyeX = player.facing === 1 ? px + 19 : px + 8;
+  ctx.fillRect(eyeX, py + 8, 3, 3);
+
+  ctx.restore();
+}
+
+function drawHudAnemometer() {
+  const w = anemoCanvas.width;
+  const h = anemoCanvas.height;
+  const cx = w / 2;
+  const cy = h / 2;
+
+  anemoCtx.clearRect(0, 0, w, h);
+
+  // Brass dial
+  anemoCtx.fillStyle = '#0e1d28';
+  anemoCtx.beginPath();
+  anemoCtx.arc(cx, cy, 38, 0, Math.PI * 2);
+  anemoCtx.fill();
+
+  anemoCtx.strokeStyle = '#c89b54';
+  anemoCtx.lineWidth = 4;
+  anemoCtx.stroke();
+
+  // Spinning 3-cup rotor
+  for (let i = 0; i < 3; i++) {
+    const ang = hudAnemoAngle + (i * Math.PI * 2) / 3;
+    const ax = cx + Math.cos(ang) * 22;
+    const ay = cy + Math.sin(ang) * 22;
+
+    anemoCtx.strokeStyle = '#8fb0c0';
+    anemoCtx.lineWidth = 2;
+    anemoCtx.beginPath();
+    anemoCtx.moveTo(cx, cy);
+    anemoCtx.lineTo(ax, ay);
+    anemoCtx.stroke();
+
+    anemoCtx.fillStyle = '#7de2ff';
+    anemoCtx.beginPath();
+    anemoCtx.arc(ax, ay, 5, 0, Math.PI * 2);
+    anemoCtx.fill();
+  }
+
+  // Center cap
+  anemoCtx.fillStyle = '#f4c97a';
+  anemoCtx.beginPath();
+  anemoCtx.arc(cx, cy, 5, 0, Math.PI * 2);
+  anemoCtx.fill();
+}
+
+function drawVictoryBanner() {
+  if (!tutorial.reachedGoal) return;
+  ctx.fillStyle = 'rgba(8, 22, 32, 0.84)';
+  ctx.fillRect(canvas.width / 2 - 210, canvas.height / 2 - 55, 420, 110);
+  ctx.strokeStyle = '#f4c97a';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(canvas.width / 2 - 210, canvas.height / 2 - 55, 420, 110);
+
+  ctx.fillStyle = '#f4c97a';
+  ctx.font = 'bold 24px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('⚓ Tutorial Complete!', canvas.width / 2, canvas.height / 2 - 10);
+
+  ctx.fillStyle = '#c2dae6';
+  ctx.font = '14px Segoe UI, sans-serif';
+  ctx.fillText('Press R to replay the sunken ship stage.', canvas.width / 2, canvas.height / 2 + 24);
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  update(dt);
+  drawBackground();
+  drawWindZones();
+  drawPlatforms();
+  drawPlayer();
+  drawHudAnemometer();
+  drawVictoryBanner();
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);

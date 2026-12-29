@@ -1,0 +1,131 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #06131c;
+  color: #e6f2f5;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+#game-container {
+  position: relative;
+  width: 1100px;
+  height: 620px;
+  border: 3px solid #3c2a1e;
+  border-radius: 10px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75), inset 0 0 40px rgba(0, 180, 216, 0.12);
+  overflow: hidden;
+  background: #081c29;
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hud-panel {
+  position: absolute;
+  top: 14px;
+  background: rgba(12, 24, 34, 0.82);
+  border: 2px solid #8c6239;
+  border-radius: 8px;
+  padding: 10px 14px;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+#tutorial-hud {
+  left: 14px;
+  min-width: 230px;
+}
+
+#anemometer-hud {
+  right: 14px;
+  min-width: 205px;
+}
+
+.hud-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #f4c97a;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(244, 201, 122, 0.25);
+  padding-bottom: 4px;
+}
+
+#checklist {
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+#checklist li {
+  color: #b9d1dc;
+  transition: color 0.2s ease;
+}
+
+#checklist li.done {
+  color: #7ee8a6;
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+
+#checklist .box {
+  display: inline-block;
+  width: 16px;
+  color: #f4c97a;
+}
+
+.anemo-readout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.anemo-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.stat-row .label {
+  color: #8fb0c0;
+}
+
+.stat-row span:last-child {
+  font-weight: 700;
+  color: #7de2ff;
+}
+
+#controls-bar {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(10, 20, 28, 0.78);
+  border: 1px solid rgba(140, 98, 57, 0.6);
+  border-radius: 20px;
+  padding: 5px 16px;
+  font-size: 12px;
+  color: #c2dae6;
+  display: flex;
+  gap: 10px;
+  pointer-events: none;
+}
+
+#controls-bar strong {
+  color: #f4c97a;
+}

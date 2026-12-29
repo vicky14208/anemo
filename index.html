@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anemo — Sunken Pirate Ship Tutorial</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas" width="1100" height="620"></canvas>
+
+    <!-- Top-Left: Tutorial Checklist -->
+    <div id="tutorial-hud" class="hud-panel">
+      <div class="hud-title">⚓ Shipwreck Tutorial</div>
+      <ul id="checklist">
+        <li id="step-move"><span class="box">☐</span> Move (A / D or ← / →)</li>
+        <li id="step-jump"><span class="box">☐</span> Jump (Space / W / ↑)</li>
+        <li id="step-wind"><span class="box">☐</span> Ride a Wind Current</li>
+        <li id="step-goal"><span class="box">☐</span> Reach the Captain's Helm</li>
+      </ul>
+    </div>
+
+    <!-- Top-Right: Brass Anemometer HUD -->
+    <div id="anemometer-hud" class="hud-panel">
+      <div class="hud-title">🧭 Anemometer</div>
+      <div class="anemo-readout">
+        <canvas id="anemoGauge" width="90" height="90"></canvas>
+        <div class="anemo-stats">
+          <div class="stat-row">
+            <span class="label">Speed:</span>
+            <span id="wind-speed-val">0 kt</span>
+          </div>
+          <div class="stat-row">
+            <span class="label">Dir:</span>
+            <span id="wind-dir-val">Calm</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls Bar -->
+    <div id="controls-bar">
+      <span><strong>A / D</strong> or <strong>← / →</strong> Move</span>
+      <span>•</span>
+      <span><strong>Space / W / ↑</strong> Jump</span>
+      <span>•</span>
+      <span><strong>R</strong> Reset Stage</span>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
