@@ -9,13 +9,10 @@ const anemoCtx = anemoCanvas.getContext('2d');
 const speedValEl = document.getElementById('wind-speed-val');
 const dirValEl = document.getElementById('wind-dir-val');
 
-const stepMoveEl = document.getElementById('step-move');
-const stepJumpEl = document.getElementById('step-jump');
-const stepWindEl = document.getElementById('step-wind');
-const stepTowersEl = document.getElementById('step-towers');
-const stepAnemoEl = document.getElementById('step-anemo');
-const stepBallastEl = document.getElementById('step-ballast');
-const stepGoalEl = document.getElementById('step-goal');
+const stepCounterEl = document.getElementById('tutorial-step-counter');
+const progressBarEl = document.getElementById('tutorial-progress-bar');
+const pageTitleEl = document.getElementById('tutorial-page-title');
+const pageDescEl = document.getElementById('tutorial-page-desc');
 
 // World & Physics Constants
 const WORLD_WIDTH = 2200;
@@ -66,11 +63,56 @@ const tutorial = {
   reachedGoal: false,
 };
 
-function markStep(el, key) {
+const tutorialPages = [
+  {
+    title: 'Move & Jump',
+    desc: 'Use A / D (or ← / →) to move and Space / W / ↑ to jump.',
+    isDone: () => tutorial.moved && tutorial.jumped,
+  },
+  {
+    title: 'Ride a Wind Current',
+    desc: 'Enter a glowing wind current to ride the updraft or tailwind.',
+    isDone: () => tutorial.rodeWind,
+  },
+  {
+    title: 'Equalize 5 Wind Towers',
+    desc: 'Press F near each Wind Tower (T1–T5) to balance all 5 to 30 kt.',
+    isDone: () => tutorial.equalizedTowers,
+  },
+  {
+    title: 'Activate all Anemometers',
+    desc: 'Press E near each Anemometer to spin its rotors and control conveyors/gravity.',
+    isDone: () => tutorial.activatedAllAnemo,
+  },
+  {
+    title: 'Place Cannon Ballast',
+    desc: 'Guide B1 and B2 into their green target sockets while avoiding hazards.',
+    isDone: () => tutorial.placedBallast,
+  },
+  {
+    title: "Reach the Captain's Helm",
+    desc: "Pass through the unlocked Main Gate to activate the ship's escape!",
+    isDone: () => tutorial.reachedGoal,
+  },
+];
+
+function updateTutorialHud() {
+  let activeIdx = tutorialPages.findIndex((p) => !p.isDone());
+  const allDone = activeIdx === -1;
+  if (allDone) activeIdx = tutorialPages.length - 1;
+
+  const page = tutorialPages[activeIdx];
+  const completedCount = tutorialPages.filter((p) => p.isDone()).length;
+  stepCounterEl.textContent = allDone ? 'Complete (6/6)' : `Step ${activeIdx + 1} of ${tutorialPages.length}`;
+  progressBarEl.style.width = `${(completedCount / tutorialPages.length) * 100}%`;
+  pageTitleEl.textContent = page.title;
+  pageDescEl.textContent = page.desc;
+}
+
+function markStep(key) {
   if (!tutorial[key]) {
     tutorial[key] = true;
-    el.classList.add('done');
-    el.querySelector('.box').textContent = '☑';
+    updateTutorialHud();
   }
 }
 
@@ -277,7 +319,7 @@ function adjustNearestTower() {
       }
       const r0 = getTowerReading(windTowers[0]);
       if (windTowers.every((tw) => getTowerReading(tw) === r0)) {
-        markStep(stepTowersEl, 'equalizedTowers');
+        markStep('equalizedTowers');
       }
       break;
     }
@@ -302,7 +344,7 @@ function activateNearestAnemometer() {
         }
       }
       if (anemometers.every((an) => an.active)) {
-        markStep(stepAnemoEl, 'activatedAllAnemo');
+        markStep('activatedAllAnemo');
       }
       break;
     }
@@ -420,11 +462,11 @@ function update(dt) {
   if (keys.left) {
     player.vx -= MOVE_ACCEL * dt;
     player.facing = -1;
-    markStep(stepMoveEl, 'moved');
+    markStep('moved');
   } else if (keys.right) {
     player.vx += MOVE_ACCEL * dt;
     player.facing = 1;
-    markStep(stepMoveEl, 'moved');
+    markStep('moved');
   } else {
     // Friction
     if (Math.abs(player.vx) <= FRICTION * dt) {
@@ -438,7 +480,7 @@ function update(dt) {
   const wind = getWindAt(player.x + player.w / 2, player.y + player.h / 2);
   player.inWind = wind.active;
   if (wind.active) {
-    markStep(stepWindEl, 'rodeWind');
+    markStep('rodeWind');
     player.vx += wind.vx * 1.4 * dt;
     player.vy += wind.vy * 1.5 * dt;
   } else {
@@ -465,7 +507,7 @@ function update(dt) {
     player.onGround = false;
     player.coyoteTimer = 0;
     player.jumpBufferTimer = 0;
-    markStep(stepJumpEl, 'jumped');
+    markStep('jumped');
   }
 
   // Gravity (check if player is inside an Anti-Gravity Zone)
@@ -590,7 +632,7 @@ function update(dt) {
 
   // Goal check (Escape Mechanism at Captain's Helm)
   if (rectIntersect(player, goal) && !tutorial.reachedGoal) {
-    markStep(stepGoalEl, 'reachedGoal');
+    markStep('reachedGoal');
     spawnVictoryBurst();
   }
 
@@ -784,7 +826,7 @@ function update(dt) {
     }
   }
   if (allBallastPlaced) {
-    markStep(stepBallastEl, 'placedBallast');
+    markStep('placedBallast');
   }
 
   // Update bubbles
@@ -1444,7 +1486,9 @@ function loop(now) {
   drawHudAnemometer();
   drawVictoryBanner();
 
-  requestAnimationFrame(loop);
+  updateTutorialHud();
+requestAnimationFrame(loop);
 }
 
+updateTutorialHud();
 requestAnimationFrame(loop);

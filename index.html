@@ -10,18 +10,19 @@
   <div id="game-container">
     <canvas id="gameCanvas" width="1100" height="620"></canvas>
 
-    <!-- Top-Left: Tutorial Checklist -->
+    <!-- Top-Left: Paginated Tutorial HUD -->
     <div id="tutorial-hud" class="hud-panel">
-      <div class="hud-title">⚓ Shipwreck Tutorial</div>
-      <ul id="checklist">
-        <li id="step-move"><span class="box">☐</span> Move (A / D or ← / →)</li>
-        <li id="step-jump"><span class="box">☐</span> Jump (Space / W / ↑)</li>
-        <li id="step-wind"><span class="box">☐</span> Ride a Wind Current</li>
-        <li id="step-towers"><span class="box">☐</span> Equalize 5 Wind Towers</li>
-        <li id="step-anemo"><span class="box">☐</span> Activate all Anemometers</li>
-        <li id="step-ballast"><span class="box">☐</span> Place Cannon Ballast</li>
-        <li id="step-goal"><span class="box">☐</span> Reach the Captain's Helm</li>
-      </ul>
+      <div class="hud-header">
+        <span class="hud-title">⚓ Shipwreck Tutorial</span>
+        <span id="tutorial-step-counter">Step 1 of 6</span>
+      </div>
+      <div class="progress-track">
+        <div id="tutorial-progress-bar"></div>
+      </div>
+      <div id="tutorial-page">
+        <div id="tutorial-page-title">Move &amp; Jump</div>
+        <div id="tutorial-page-desc">Use <strong>A / D</strong> (or <strong>← / →</strong>) to move and <strong>Space / W / ↑</strong> to jump.</div>
+      </div>
     </div>
 
     <!-- Top-Right: Brass Anemometer HUD -->
