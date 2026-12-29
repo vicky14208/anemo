@@ -361,6 +361,23 @@ let hudAnemoAngle = 0;
 let currentWindVx = 0;
 let currentWindVy = 0;
 let timeElapsed = 0;
+const victoryParticles = [];
+
+function spawnVictoryBurst() {
+  for (let i = 0; i < 65; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 60 + Math.random() * 220;
+    victoryParticles.push({
+      x: goal.x + goal.w / 2,
+      y: goal.y + goal.h / 2,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 90,
+      r: 2.5 + Math.random() * 4,
+      color: Math.random() > 0.45 ? '#f4c97a' : '#7de2ff',
+      life: 1.5 + Math.random() * 1.5,
+    });
+  }
+}
 
 function resetGame() {
   player.x = 90;
@@ -571,9 +588,20 @@ function update(dt) {
     resetGame();
   }
 
-  // Goal check
-  if (rectIntersect(player, goal)) {
+  // Goal check (Escape Mechanism at Captain's Helm)
+  if (rectIntersect(player, goal) && !tutorial.reachedGoal) {
     markStep(stepGoalEl, 'reachedGoal');
+    spawnVictoryBurst();
+  }
+
+  // Update victory particles
+  for (let i = victoryParticles.length - 1; i >= 0; i--) {
+    const vp = victoryParticles[i];
+    vp.x += vp.vx * dt;
+    vp.y += vp.vy * dt;
+    vp.vy += 180 * dt;
+    vp.life -= dt;
+    if (vp.life <= 0) victoryParticles.splice(i, 1);
   }
 
   // Smooth camera follow
@@ -1368,20 +1396,39 @@ function drawHudAnemometer() {
 
 function drawVictoryBanner() {
   if (!tutorial.reachedGoal) return;
-  ctx.fillStyle = 'rgba(8, 22, 32, 0.84)';
-  ctx.fillRect(canvas.width / 2 - 210, canvas.height / 2 - 55, 420, 110);
+
+  // Background celebration glow & particles
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+  for (const vp of victoryParticles) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, vp.life));
+    ctx.fillStyle = vp.color;
+    ctx.beginPath();
+    ctx.arc(vp.x, vp.y, vp.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // Final Game Completion Screen
+  ctx.fillStyle = 'rgba(6, 18, 28, 0.88)';
+  ctx.fillRect(canvas.width / 2 - 250, canvas.height / 2 - 80, 500, 160);
   ctx.strokeStyle = '#f4c97a';
   ctx.lineWidth = 3;
-  ctx.strokeRect(canvas.width / 2 - 210, canvas.height / 2 - 55, 420, 110);
+  ctx.strokeRect(canvas.width / 2 - 250, canvas.height / 2 - 80, 500, 160);
 
   ctx.fillStyle = '#f4c97a';
-  ctx.font = 'bold 24px Segoe UI, sans-serif';
+  ctx.font = 'bold 26px Segoe UI, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('⚓ Next Ship Section Unlocked!', canvas.width / 2, canvas.height / 2 - 10);
+  ctx.fillText('⚓ SHIP ESCAPE ACTIVATED!', canvas.width / 2, canvas.height / 2 - 30);
+
+  ctx.fillStyle = '#7ee8a6';
+  ctx.font = 'bold 13px Segoe UI, sans-serif';
+  ctx.fillText('5/5 Wind Towers Balanced  •  4/4 Anemometers Active  •  Ballast Secured', canvas.width / 2, canvas.height / 2 + 6);
 
   ctx.fillStyle = '#c2dae6';
   ctx.font = '14px Segoe UI, sans-serif';
-  ctx.fillText('All mechanisms balanced. Press R to replay.', canvas.width / 2, canvas.height / 2 + 24);
+  ctx.fillText('Press R to Play Again', canvas.width / 2, canvas.height / 2 + 44);
 }
 
 let lastTime = performance.now();
