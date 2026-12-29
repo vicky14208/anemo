@@ -187,11 +187,12 @@ const windZones = [
 ];
 
 // In-world Anemometers (mounted near wind zones, activated with E)
+// Linked to adjacent conveyor belts (beltIdx) to reverse their direction
 const anemometers = [
-  { x: 640, y: 530, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm' },
-  { x: 900, y: 270, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm' },
-  { x: 1350, y: 210, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm' },
-  { x: 1700, y: 300, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm' },
+  { x: 640, y: 530, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm', beltIdx: 0 },
+  { x: 900, y: 270, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm', beltIdx: null },
+  { x: 1350, y: 210, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm', beltIdx: 1 },
+  { x: 1700, y: 300, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm', beltIdx: null },
 ];
 
 // 3 Wind Speed Towers (adjust rotor angle with F to equalize all 3 to 30 kt)
@@ -235,6 +236,9 @@ function activateNearestAnemometer() {
     const dist = Math.hypot(px - a.x, py - (a.y - 25));
     if (dist < 85) {
       a.active = !a.active;
+      if (a.beltIdx !== null && conveyors[a.beltIdx]) {
+        conveyors[a.beltIdx].dir *= -1;
+      }
       break;
     }
   }
@@ -739,21 +743,31 @@ function drawPlatforms() {
     ctx.strokeRect(mp.x, mp.y, mp.w, mp.h);
   }
 
-  // Conveyor Belts with directional chevrons
+  // Conveyor Belts with directional chevrons & FWD/REV indicator
   for (const c of conveyors) {
+    const isFwd = c.dir > 0;
     ctx.fillStyle = '#243440';
     ctx.fillRect(c.x, c.y, c.w, c.h);
-    ctx.strokeStyle = '#8fb0c0';
+    ctx.strokeStyle = isFwd ? '#7de2ff' : '#f4a261';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(c.x, c.y, c.w, c.h);
 
-    ctx.fillStyle = '#f4c97a';
+    ctx.fillStyle = isFwd ? '#7de2ff' : '#f4a261';
     ctx.font = 'bold 10px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     const offset = ((timeElapsed * c.speed * c.dir) % 24 + 24) % 24;
     for (let x = c.x + 12 + offset; x < c.x + c.w - 8; x += 24) {
-      ctx.fillText(c.dir > 0 ? '›' : '‹', x, c.y + 9);
+      ctx.fillText(isFwd ? '›' : '‹', x, c.y + 9);
     }
+
+    // Forward / Reverse badge
+    const badgeX = c.x + c.w / 2;
+    const badgeY = c.y - 10;
+    ctx.fillStyle = 'rgba(10, 24, 34, 0.85)';
+    ctx.fillRect(badgeX - 30, badgeY - 12, 60, 15);
+    ctx.fillStyle = isFwd ? '#7de2ff' : '#f4a261';
+    ctx.font = 'bold 10px Segoe UI, sans-serif';
+    ctx.fillText(isFwd ? 'FWD →' : 'REV ←', badgeX, badgeY - 1);
   }
 
   // Moving Cannon Ballast
