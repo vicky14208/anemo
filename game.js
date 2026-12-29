@@ -9,10 +9,34 @@ const anemoCtx = anemoCanvas.getContext('2d');
 const speedValEl = document.getElementById('wind-speed-val');
 const dirValEl = document.getElementById('wind-dir-val');
 
-const stepCounterEl = document.getElementById('tutorial-step-counter');
-const progressBarEl = document.getElementById('tutorial-progress-bar');
-const pageTitleEl = document.getElementById('tutorial-page-title');
-const pageDescEl = document.getElementById('tutorial-page-desc');
+const levelTitleEl = document.getElementById('level-title');
+const levelSubtitleEl = document.getElementById('level-subtitle');
+const htpOverlayEl = document.getElementById('how-to-play-overlay');
+const enterBtnEl = document.getElementById('enter-btn');
+
+let gameStarted = false;
+let currentLevel = 1;
+const MAX_LEVELS = 3;
+
+const levelNames = [
+  'Lower Deck & Wind Currents',
+  'Conveyors, Anti-Gravity & Towers',
+  "Captain's Escape Finale",
+];
+
+function startLevel(lvl) {
+  currentLevel = lvl;
+  levelTitleEl.textContent = `⚓ Level ${currentLevel} of ${MAX_LEVELS}`;
+  levelSubtitleEl.textContent = levelNames[currentLevel - 1] || '';
+  tutorial.reachedGoal = false;
+  resetGame();
+}
+
+enterBtnEl.addEventListener('click', () => {
+  htpOverlayEl.classList.add('hidden');
+  gameStarted = true;
+  startLevel(1);
+});
 
 // World & Physics Constants
 const WORLD_WIDTH = 2200;
@@ -40,6 +64,12 @@ window.addEventListener('keydown', (e) => {
     if (!keys.jump) keys.jumpPressed = true;
     keys.jump = true;
     e.preventDefault();
+  }
+  if (e.code === 'Enter' && !gameStarted) {
+    enterBtnEl.click();
+  }
+  if (e.code === 'Enter' && tutorial.reachedGoal && currentLevel < MAX_LEVELS) {
+    startLevel(currentLevel + 1);
   }
   if (e.code === 'KeyE') activateNearestAnemometer();
   if (e.code === 'KeyF') adjustNearestTower();
@@ -96,23 +126,11 @@ const tutorialPages = [
   },
 ];
 
-function updateTutorialHud() {
-  let activeIdx = tutorialPages.findIndex((p) => !p.isDone());
-  const allDone = activeIdx === -1;
-  if (allDone) activeIdx = tutorialPages.length - 1;
-
-  const page = tutorialPages[activeIdx];
-  const completedCount = tutorialPages.filter((p) => p.isDone()).length;
-  stepCounterEl.textContent = allDone ? 'Complete (6/6)' : `Step ${activeIdx + 1} of ${tutorialPages.length}`;
-  progressBarEl.style.width = `${(completedCount / tutorialPages.length) * 100}%`;
-  pageTitleEl.textContent = page.title;
-  pageDescEl.textContent = page.desc;
-}
+function updateTutorialHud() {}
 
 function markStep(key) {
   if (!tutorial[key]) {
     tutorial[key] = true;
-    updateTutorialHud();
   }
 }
 
@@ -1462,7 +1480,8 @@ function drawVictoryBanner() {
   ctx.fillStyle = '#f4c97a';
   ctx.font = 'bold 26px Segoe UI, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('⚓ SHIP ESCAPE ACTIVATED!', canvas.width / 2, canvas.height / 2 - 30);
+  const isFinal = currentLevel >= MAX_LEVELS;
+  ctx.fillText(isFinal ? '⚓ SHIP ESCAPE ACTIVATED!' : `⚓ LEVEL ${currentLevel} COMPLETE!`, canvas.width / 2, canvas.height / 2 - 30);
 
   ctx.fillStyle = '#7ee8a6';
   ctx.font = 'bold 13px Segoe UI, sans-serif';
@@ -1470,7 +1489,7 @@ function drawVictoryBanner() {
 
   ctx.fillStyle = '#c2dae6';
   ctx.font = '14px Segoe UI, sans-serif';
-  ctx.fillText('Press R to Play Again', canvas.width / 2, canvas.height / 2 + 44);
+  ctx.fillText(isFinal ? 'Press R to Play Again' : `Press Enter for Level ${currentLevel + 1}`, canvas.width / 2, canvas.height / 2 + 44);
 }
 
 let lastTime = performance.now();

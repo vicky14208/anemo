@@ -10,18 +10,25 @@
   <div id="game-container">
     <canvas id="gameCanvas" width="1100" height="620"></canvas>
 
-    <!-- Top-Left: Paginated Tutorial HUD -->
-    <div id="tutorial-hud" class="hud-panel">
-      <div class="hud-header">
-        <span class="hud-title">⚓ Shipwreck Tutorial</span>
-        <span id="tutorial-step-counter">Step 1 of 6</span>
-      </div>
-      <div class="progress-track">
-        <div id="tutorial-progress-bar"></div>
-      </div>
-      <div id="tutorial-page">
-        <div id="tutorial-page-title">Move &amp; Jump</div>
-        <div id="tutorial-page-desc">Use <strong>A / D</strong> (or <strong>← / →</strong>) to move and <strong>Space / W / ↑</strong> to jump.</div>
+    <!-- Top-Left: Current Level Badge -->
+    <div id="level-hud" class="hud-panel">
+      <div class="hud-title" id="level-title">⚓ Level 1 of 3</div>
+      <div id="level-subtitle">Lower Deck &amp; Wind Currents</div>
+    </div>
+
+    <!-- How to Play Start Screen -->
+    <div id="how-to-play-overlay">
+      <div class="htp-card">
+        <h1>⚓ ANEMO</h1>
+        <p class="htp-sub">Sunken Pirate Ship — How to Play</p>
+        <ul class="htp-list">
+          <li><strong>A / D</strong> or <strong>← / →</strong> — Move</li>
+          <li><strong>Space / W / ↑</strong> — Jump</li>
+          <li><strong>E</strong> — Activate Anemometer (reverses conveyors &amp; switches anti-gravity)</li>
+          <li><strong>F</strong> — Adjust Wind Tower Rotors (balance all towers to <strong>30 kt</strong>)</li>
+          <li><strong>Goal</strong> — Place cannon ballast, unlock the Main Gate &amp; reach the Captain's Helm!</li>
+        </ul>
+        <button id="enter-btn">Enter</button>
       </div>
     </div>
 

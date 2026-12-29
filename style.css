@@ -44,9 +44,83 @@ body {
   pointer-events: none;
 }
 
-#tutorial-hud {
+#level-hud {
   left: 14px;
-  width: 270px;
+  min-width: 210px;
+}
+
+#level-subtitle {
+  font-size: 12px;
+  color: #c2dae6;
+}
+
+#how-to-play-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 15, 23, 0.9);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 20;
+  backdrop-filter: blur(6px);
+}
+
+#how-to-play-overlay.hidden {
+  display: none;
+}
+
+.htp-card {
+  background: rgba(12, 26, 38, 0.95);
+  border: 2px solid #c89b54;
+  border-radius: 12px;
+  padding: 28px 34px;
+  max-width: 480px;
+  text-align: center;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.75);
+}
+
+.htp-card h1 {
+  font-size: 28px;
+  color: #f4c97a;
+  letter-spacing: 2px;
+  margin-bottom: 4px;
+}
+
+.htp-sub {
+  font-size: 13px;
+  color: #7de2ff;
+  margin-bottom: 18px;
+}
+
+.htp-list {
+  list-style: none;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.75;
+  color: #d7ecf2;
+  margin-bottom: 22px;
+}
+
+.htp-list strong {
+  color: #f4c97a;
+}
+
+#enter-btn {
+  background: linear-gradient(135deg, #f4c97a, #c89b54);
+  color: #0b1822;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 36px;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  letter-spacing: 1px;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+#enter-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
 }
 
 .hud-header {
