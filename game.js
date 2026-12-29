@@ -12,6 +12,7 @@ const dirValEl = document.getElementById('wind-dir-val');
 const stepMoveEl = document.getElementById('step-move');
 const stepJumpEl = document.getElementById('step-jump');
 const stepWindEl = document.getElementById('step-wind');
+const stepTowersEl = document.getElementById('step-towers');
 const stepGoalEl = document.getElementById('step-goal');
 
 // World & Physics Constants
@@ -42,6 +43,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
   }
   if (e.code === 'KeyE') activateNearestAnemometer();
+  if (e.code === 'KeyF') adjustNearestTower();
   if (e.code === 'KeyR') resetGame();
 });
 
@@ -56,6 +58,7 @@ const tutorial = {
   moved: false,
   jumped: false,
   rodeWind: false,
+  equalizedTowers: false,
   reachedGoal: false,
 };
 
@@ -151,6 +154,40 @@ const anemometers = [
   { x: 1350, y: 210, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm' },
   { x: 1700, y: 300, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm' },
 ];
+
+// 3 Wind Speed Towers (adjust rotor angle with F to equalize all 3 to 30 kt)
+const ROTOR_ANGLES = [
+  { deg: 0, mult: 1.0 },
+  { deg: 30, mult: 0.75 },
+  { deg: 45, mult: 0.5 },
+  { deg: 60, mult: 0.25 },
+];
+
+const windTowers = [
+  { id: 'T1', x: 340, y: 530, baseSpeed: 60, angleIdx: 0, spin: 0 }, // starts at 60 kt (0°) -> target 45° = 30 kt
+  { id: 'T2', x: 1020, y: 530, baseSpeed: 40, angleIdx: 3, spin: 0 }, // starts at 10 kt (60°) -> target 30° = 30 kt
+  { id: 'T3', x: 1760, y: 300, baseSpeed: 30, angleIdx: 2, spin: 0 }, // starts at 15 kt (45°) -> target 0° = 30 kt
+];
+
+function getTowerReading(t) {
+  return Math.round(t.baseSpeed * ROTOR_ANGLES[t.angleIdx].mult);
+}
+
+function adjustNearestTower() {
+  const px = player.x + player.w / 2;
+  const py = player.y + player.h / 2;
+  for (const t of windTowers) {
+    const dist = Math.hypot(px - t.x, py - (t.y - 45));
+    if (dist < 90) {
+      t.angleIdx = (t.angleIdx + 1) % ROTOR_ANGLES.length;
+      const r0 = getTowerReading(windTowers[0]);
+      if (windTowers.every((tw) => getTowerReading(tw) === r0)) {
+        markStep(stepTowersEl, 'equalizedTowers');
+      }
+      break;
+    }
+  }
+}
 
 function activateNearestAnemometer() {
   const px = player.x + player.w / 2;
@@ -404,6 +441,12 @@ function update(dt) {
       a.speed *= Math.max(0, 1 - dt * 4);
       a.angle += a.speed * dt;
     }
+  }
+
+  // Update wind speed towers
+  for (const t of windTowers) {
+    const reading = getTowerReading(t);
+    t.spin += (1.5 + reading * 0.14) * dt;
   }
 
   // Update bubbles
@@ -661,6 +704,70 @@ function drawPlatforms() {
       ctx.textAlign = 'center';
       const label = a.active ? '[E] Stop' : '[E] Activate';
       ctx.fillText(label, a.x, a.y - 92);
+    }
+  }
+
+  // 3 Wind Speed Towers
+  const allEqual = windTowers.every((tw) => getTowerReading(tw) === getTowerReading(windTowers[0]));
+  for (const t of windTowers) {
+    const reading = getTowerReading(t);
+    const angleDeg = ROTOR_ANGLES[t.angleIdx].deg;
+    const tiltRad = (angleDeg * Math.PI) / 180;
+
+    // Tower mast
+    ctx.fillStyle = '#3b2b1e';
+    ctx.fillRect(t.x - 6, t.y - 95, 12, 95);
+    ctx.strokeStyle = allEqual ? '#7ee8a6' : '#a87a48';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(t.x - 6, t.y - 95, 12, 95);
+
+    // Tilted rotor hub
+    const hx = t.x;
+    const hy = t.y - 95;
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(tiltRad);
+
+    // Rotor blades
+    for (let i = 0; i < 3; i++) {
+      const bAng = t.spin + (i * Math.PI * 2) / 3;
+      const bx = Math.cos(bAng) * 22;
+      const by = Math.sin(bAng) * 22;
+      ctx.strokeStyle = allEqual ? '#7ee8a6' : '#f4c97a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#d9b372';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Tower Gauge Readout
+    ctx.fillStyle = 'rgba(10, 24, 34, 0.9)';
+    ctx.strokeStyle = allEqual ? '#7ee8a6' : '#f4c97a';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(t.x - 42, t.y - 142, 84, 34);
+    ctx.strokeRect(t.x - 42, t.y - 142, 84, 34);
+
+    ctx.fillStyle = allEqual ? '#7ee8a6' : '#7de2ff';
+    ctx.font = 'bold 12px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${t.id}: ${reading} kt`, t.x, t.y - 127);
+
+    ctx.fillStyle = '#c2dae6';
+    ctx.font = '10px Segoe UI, sans-serif';
+    ctx.fillText(`Angle: ${angleDeg}°`, t.x, t.y - 114);
+
+    // [F] Adjust prompt when nearby
+    const dist = Math.hypot(pxCenter - t.x, pyCenter - (t.y - 45));
+    if (dist < 90) {
+      ctx.fillStyle = '#f4c97a';
+      ctx.font = 'bold 11px Segoe UI, sans-serif';
+      ctx.fillText('[F] Adjust Rotor', t.x, t.y - 150);
     }
   }
 
