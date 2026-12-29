@@ -13,6 +13,7 @@ const stepMoveEl = document.getElementById('step-move');
 const stepJumpEl = document.getElementById('step-jump');
 const stepWindEl = document.getElementById('step-wind');
 const stepTowersEl = document.getElementById('step-towers');
+const stepAnemoEl = document.getElementById('step-anemo');
 const stepBallastEl = document.getElementById('step-ballast');
 const stepGoalEl = document.getElementById('step-goal');
 
@@ -60,6 +61,7 @@ const tutorial = {
   jumped: false,
   rodeWind: false,
   equalizedTowers: false,
+  activatedAllAnemo: false,
   placedBallast: false,
   reachedGoal: false,
 };
@@ -298,6 +300,9 @@ function activateNearestAnemometer() {
         if (agz.anemoIdx === idx) {
           agz.gravityDir *= -1;
         }
+      }
+      if (anemometers.every((an) => an.active)) {
+        markStep(stepAnemoEl, 'activatedAllAnemo');
       }
       break;
     }
