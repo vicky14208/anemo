@@ -911,12 +911,21 @@ function update(dt) {
   }
 }
 
+const levelThemes = [
+  { top: '#0a2738', mid: '#071b27', bot: '#041018', rib: 'rgba(72, 46, 28, 0.45)', ray: 'rgba(110, 220, 255, 0.12)' }, // Level 1: Ocean Teal
+  { top: '#082f2c', mid: '#051f1d', bot: '#031211', rib: 'rgba(40, 78, 66, 0.45)', ray: 'rgba(100, 255, 200, 0.12)' }, // Level 2: Reef Emerald
+  { top: '#161b3d', mid: '#0d1129', bot: '#060814', rib: 'rgba(58, 62, 105, 0.45)', ray: 'rgba(165, 190, 255, 0.13)' }, // Level 3: Abyssal Indigo
+  { top: '#23123b', mid: '#160b26', bot: '#0a0412', rib: 'rgba(92, 52, 128, 0.45)', ray: 'rgba(200, 130, 255, 0.14)' }, // Level 4: Anti-Grav Violet
+  { top: '#2e1612', mid: '#1c0c0a', bot: '#0d0504', rib: 'rgba(115, 62, 34, 0.50)', ray: 'rgba(244, 201, 122, 0.15)' }, // Level 5: Golden Finale
+];
+
 function drawBackground() {
-  // Deep underwater gradient
+  const theme = levelThemes[(currentLevel - 1) % levelThemes.length];
+  // Level-specific underwater gradient
   const grad = ctx.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
-  grad.addColorStop(0, '#0a2738');
-  grad.addColorStop(0.55, '#071b27');
-  grad.addColorStop(1, '#041018');
+  grad.addColorStop(0, theme.top);
+  grad.addColorStop(0.55, theme.mid);
+  grad.addColorStop(1, theme.bot);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -924,7 +933,7 @@ function drawBackground() {
   ctx.translate(-cameraX, 0);
 
   // Wooden ship hull ribs in background
-  ctx.strokeStyle = 'rgba(72, 46, 28, 0.45)';
+  ctx.strokeStyle = theme.rib;
   ctx.lineWidth = 18;
   for (let x = 80; x < WORLD_WIDTH; x += 220) {
     ctx.beginPath();
@@ -947,8 +956,8 @@ function drawBackground() {
   for (let x = 220; x < WORLD_WIDTH; x += 440) {
     // Light ray
     const rayGrad = ctx.createLinearGradient(x, 120, x + 90, 420);
-    rayGrad.addColorStop(0, 'rgba(110, 220, 255, 0.12)');
-    rayGrad.addColorStop(1, 'rgba(110, 220, 255, 0)');
+    rayGrad.addColorStop(0, theme.ray);
+    rayGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = rayGrad;
     ctx.beginPath();
     ctx.moveTo(x - 24, 120);
