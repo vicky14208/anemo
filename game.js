@@ -121,6 +121,18 @@ const movingPlatforms = [
   { x: 1440, y: 380, w: 110, h: 18, baseX: 1440, baseY: 380, rangeX: 0, rangeY: 85, speed: 1.6, dx: 0, dy: 0 },
 ];
 
+// Rotating Platforms (spinning ship-wheel paddle platforms)
+const rotatingPlatforms = [
+  { cx: 530, cy: 430, radius: 58, angle: 0, speed: 1.1, blades: 3, bladeW: 52, bladeH: 14 },
+  { cx: 1170, cy: 350, radius: 62, angle: 0.8, speed: -1.2, blades: 3, bladeW: 52, bladeH: 14 },
+];
+
+// Moving Obstacles around the ship deck (patrolling hazards)
+const movingObstacles = [
+  { x: 450, y: 506, baseX: 450, rangeX: 90, speed: 2.0, w: 24, h: 24 },
+  { x: 980, y: 506, baseX: 980, rangeX: 110, speed: 2.2, w: 24, h: 24 },
+];
+
 // Simple Obstacles around the Wind Speed Towers (sea-urchin / spiked barnacle clusters)
 const obstacles = [
   { x: 270, y: 510, w: 26, h: 20 },
@@ -422,6 +434,15 @@ function update(dt) {
   }
 
   const allSolids = [...platforms, ...movingPlatforms];
+  // Add rotating platform blades as solid platforms
+  for (const rp of rotatingPlatforms) {
+    for (let i = 0; i < rp.blades; i++) {
+      const a = rp.angle + (i * Math.PI * 2) / rp.blades;
+      const bx = rp.cx + Math.cos(a) * rp.radius - rp.bladeW / 2;
+      const by = rp.cy + Math.sin(a) * rp.radius - rp.bladeH / 2;
+      allSolids.push({ x: bx, y: by, w: rp.bladeW, h: rp.bladeH });
+    }
+  }
   if (!exitDoor.unlocked) allSolids.push(exitDoor);
 
   for (const p of allSolids) {
@@ -458,6 +479,14 @@ function update(dt) {
   // Obstacle collision (respawn at start of stage)
   for (const obs of obstacles) {
     if (rectIntersect(player, obs)) {
+      resetGame();
+      break;
+    }
+  }
+
+  // Moving obstacle collision
+  for (const mo of movingObstacles) {
+    if (rectIntersect(player, mo)) {
       resetGame();
       break;
     }
@@ -561,6 +590,14 @@ function update(dt) {
     mp.y = mp.baseY + Math.sin(timeElapsed * mp.speed) * mp.rangeY;
     mp.dx = mp.x - prevX;
     mp.dy = mp.y - prevY;
+  }
+
+  // Update rotating platforms & moving obstacles
+  for (const rp of rotatingPlatforms) {
+    rp.angle += rp.speed * dt;
+  }
+  for (const mo of movingObstacles) {
+    mo.x = mo.baseX + Math.sin(timeElapsed * mo.speed) * mo.rangeX;
   }
 
   // Update cannon ballast on conveyors
@@ -799,6 +836,50 @@ function drawPlatforms() {
     ctx.strokeStyle = '#f4c97a';
     ctx.lineWidth = 2;
     ctx.strokeRect(mp.x, mp.y, mp.w, mp.h);
+  }
+
+  // Rotating Platforms
+  for (const rp of rotatingPlatforms) {
+    ctx.strokeStyle = 'rgba(200, 155, 84, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(rp.cx, rp.cy, rp.radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#6b472f';
+    ctx.beginPath();
+    ctx.arc(rp.cx, rp.cy, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (let i = 0; i < rp.blades; i++) {
+      const a = rp.angle + (i * Math.PI * 2) / rp.blades;
+      const bx = rp.cx + Math.cos(a) * rp.radius - rp.bladeW / 2;
+      const by = rp.cy + Math.sin(a) * rp.radius - rp.bladeH / 2;
+
+      ctx.strokeStyle = '#8c6239';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(rp.cx, rp.cy);
+      ctx.lineTo(bx + rp.bladeW / 2, by + rp.bladeH / 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#7c5334';
+      ctx.fillRect(bx, by, rp.bladeW, rp.bladeH);
+      ctx.strokeStyle = '#f4c97a';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(bx, by, rp.bladeW, rp.bladeH);
+    }
+  }
+
+  // Moving Obstacles (patrolling sea mines)
+  for (const mo of movingObstacles) {
+    ctx.fillStyle = '#b83b2b';
+    ctx.beginPath();
+    ctx.arc(mo.x + mo.w / 2, mo.y + mo.h / 2, mo.w / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#f4c97a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
   }
 
   // Conveyor Belts with directional chevrons & FWD/REV indicator
