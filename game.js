@@ -109,6 +109,10 @@ const platforms = [
   // High rigging / crow's nest bridge
   { x: 1160, y: 210, w: 220, h: 22, type: 'plank' },
 
+  // Ceiling platforms reachable via Anti-Gravity Zones
+  { x: 380, y: 110, w: 180, h: 20, type: 'mast' },
+  { x: 1060, y: 95, w: 180, h: 20, type: 'mast' },
+
   // Second wide gap (x: 1420 to 1650) with strong tailwind
   // Captain's Quarterdeck (Goal)
   { x: 1650, y: 320, w: 550, h: 300, type: 'deck' },
@@ -211,6 +215,12 @@ const windZones = [
   },
 ];
 
+// Anti-Gravity Zones (gravityDir: -1 floats upward, +1 normal downward; toggled by linked anemometer)
+const antiGravityZones = [
+  { x: 410, y: 130, w: 140, h: 290, gravityDir: -1, anemoIdx: 0 },
+  { x: 1080, y: 115, w: 150, h: 320, gravityDir: -1, anemoIdx: 2 },
+];
+
 // In-world Anemometers (mounted near wind zones, activated with E)
 // Linked to adjacent conveyor belts (beltIdx) to reverse their direction
 const anemometers = [
@@ -263,12 +273,19 @@ function adjustNearestTower() {
 function activateNearestAnemometer() {
   const px = player.x + player.w / 2;
   const py = player.y + player.h / 2;
-  for (const a of anemometers) {
+  for (let idx = 0; idx < anemometers.length; idx++) {
+    const a = anemometers[idx];
     const dist = Math.hypot(px - a.x, py - (a.y - 25));
     if (dist < 85) {
       a.active = !a.active;
       if (a.beltIdx !== null && conveyors[a.beltIdx]) {
         conveyors[a.beltIdx].dir *= -1;
+      }
+      // Switch gravity direction in any anti-gravity zone linked to this anemometer
+      for (const agz of antiGravityZones) {
+        if (agz.anemoIdx === idx) {
+          agz.gravityDir *= -1;
+        }
       }
       break;
     }
@@ -417,8 +434,17 @@ function update(dt) {
     markStep(stepJumpEl, 'jumped');
   }
 
-  // Gravity
-  player.vy += GRAVITY * dt;
+  // Gravity (check if player is inside an Anti-Gravity Zone)
+  let gravMult = 1;
+  const pCx = player.x + player.w / 2;
+  const pCy = player.y + player.h / 2;
+  for (const agz of antiGravityZones) {
+    if (pCx >= agz.x && pCx <= agz.x + agz.w && pCy >= agz.y && pCy <= agz.y + agz.h) {
+      gravMult = agz.gravityDir * 0.65;
+      break;
+    }
+  }
+  player.vy += GRAVITY * gravMult * dt;
   if (player.vy > 750) player.vy = 750;
   if (player.vy < -650) player.vy = -650;
 
@@ -628,6 +654,25 @@ function update(dt) {
       bo.x += bw.vx * 0.25 * dt;
     }
 
+    // Anti-gravity float for ballast objects
+    let inAntiGrav = false;
+    for (const agz of antiGravityZones) {
+      if (
+        bo.x + bo.w / 2 >= agz.x &&
+        bo.x + bo.w / 2 <= agz.x + agz.w &&
+        bo.y + bo.h / 2 >= agz.y &&
+        bo.y + bo.h / 2 <= agz.y + agz.h &&
+        agz.gravityDir < 0
+      ) {
+        inAntiGrav = true;
+        bo.y = Math.max(agz.y + 10, bo.y - 65 * dt);
+        break;
+      }
+    }
+    if (!inAntiGrav && bo.y < bo.startY) {
+      bo.y = Math.min(bo.startY, bo.y + 140 * dt);
+    }
+
     // Player push
     if (rectIntersect(player, bo)) {
       bo.x += Math.sign(player.vx || player.facing) * 140 * dt;
@@ -761,6 +806,23 @@ function drawWindZones() {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(wz.x, wz.y, wz.w, wz.h);
     ctx.setLineDash([]);
+  }
+
+  // Anti-Gravity Zones
+  for (const agz of antiGravityZones) {
+    const isUp = agz.gravityDir < 0;
+    ctx.fillStyle = isUp ? 'rgba(168, 85, 247, 0.16)' : 'rgba(100, 116, 139, 0.12)';
+    ctx.fillRect(agz.x, agz.y, agz.w, agz.h);
+    ctx.strokeStyle = isUp ? 'rgba(192, 132, 252, 0.55)' : 'rgba(148, 163, 184, 0.35)';
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(agz.x, agz.y, agz.w, agz.h);
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = isUp ? '#d8b4fe' : '#94a3b8';
+    ctx.font = 'bold 10px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(isUp ? 'ANTI-GRAV ↑' : 'NORMAL GRAV ↓', agz.x + agz.w / 2, agz.y + 14);
   }
 
   // Wind stream particles
