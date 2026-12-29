@@ -66,14 +66,32 @@ function loadLevelMap(lvl) {
         { x: 1420, y: 360, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm', beltIdx: null },
       ],
     },
+    // Level 3: Ship's Mast & Wind Bridges (brand-new custom layout)
+    {
+      platforms: [
+        { x: 0, y: 530, w: 520, h: 90, type: 'deck' },
+        { x: 620, y: 420, w: 260, h: 20, type: 'plank' },
+        { x: 980, y: 290, w: 260, h: 20, type: 'mast' },
+        { x: 1360, y: 240, w: 320, h: 20, type: 'plank' },
+        { x: 1820, y: 300, w: 980, h: 320, type: 'deck' },
+      ],
+      fans: [
+        { id: 'F1', x: 420, y: 530, baseSpeed: 60, angleIdx: 0, spin: 0, linkedIdx: 1 },
+        { id: 'F2', x: 1100, y: 290, baseSpeed: 40, angleIdx: 3, spin: 0, linkedIdx: null },
+      ],
+      activators: [
+        { x: 750, y: 420, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm', beltIdx: null },
+        { x: 1520, y: 240, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm', beltIdx: null },
+      ],
+    },
   ];
 
-  // Generate distinct procedural layouts for Levels 3–10
-  const idx = (lvl - 1) % layouts.length;
-  if (lvl <= 2) {
-    platforms.splice(0, platforms.length, ...layouts[idx].platforms);
-    windTowers.splice(0, windTowers.length, ...layouts[idx].fans);
-    anemometers.splice(0, anemometers.length, ...layouts[idx].activators);
+  // Use custom layouts for Levels 1–3; procedural layouts for Levels 4–5
+  if (lvl <= 3) {
+    const layout = layouts[lvl - 1];
+    platforms.splice(0, platforms.length, ...layout.platforms);
+    windTowers.splice(0, windTowers.length, ...layout.fans);
+    anemometers.splice(0, anemometers.length, ...layout.activators);
   } else {
     const stepY = 480 - (lvl % 3) * 35;
     platforms.splice(
