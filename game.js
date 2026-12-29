@@ -19,19 +19,14 @@ const pauseBtnEl = document.getElementById('pause-btn');
 let gameStarted = false;
 let isPaused = false;
 let currentLevel = 1;
-const MAX_LEVELS = 10;
+const MAX_LEVELS = 5;
 
 const levelNames = [
-  'Deck & Wind Currents',
-  'Anemometers & Zero-Speed Fans',
-  'Fast Moving Blocks',
-  'Anti-Gravity Spaces',
-  'Rotating Ship Wheels',
-  'Wind Towers & Moving Blocks',
-  'Anti-Gravity & Rotating Decks',
-  'High-Speed Block Gauntlet',
-  'Mastery of Wind & Gravity',
-  "Captain's Final Escape",
+  'Very Easy — Deck & Wind',
+  'Easy — Fans & Activators',
+  'Moderate — Balanced Towers',
+  'Normal — Anti-Gravity Deck',
+  'Hard — Final Ship Escape',
 ];
 
 pauseBtnEl.addEventListener('click', () => {
@@ -43,17 +38,16 @@ pauseBtnEl.addEventListener('click', () => {
 function loadLevelMap(lvl) {
   // Distinct platform, fan (windTower), and electro-activator (anemometer) layouts per level
   const layouts = [
-    // Level 1
+  // Level 1: Very Easy (wide platforms, small gaps)
     {
       platforms: [
-        { x: 0, y: 530, w: 900, h: 90, type: 'deck' },
-        { x: 350, y: 450, w: 120, h: 20, type: 'plank' },
-        { x: 1050, y: 450, w: 300, h: 20, type: 'plank' },
-        { x: 1500, y: 360, w: 400, h: 20, type: 'plank' },
-        { x: 2050, y: 300, w: 750, h: 320, type: 'deck' },
+        { x: 0, y: 530, w: 1100, h: 90, type: 'deck' },
+        { x: 1180, y: 470, w: 420, h: 20, type: 'plank' },
+        { x: 1680, y: 390, w: 420, h: 20, type: 'plank' },
+        { x: 2160, y: 300, w: 640, h: 320, type: 'deck' },
       ],
-      fans: [{ id: 'F1', x: 650, y: 530, baseSpeed: 40, angleIdx: 4, spin: 0, linkedIdx: null }],
-      activators: [{ x: 410, y: 450, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm', beltIdx: null }],
+      fans: [],
+      activators: [],
     },
     // Level 2
     {
@@ -142,6 +136,7 @@ const keys = {
 };
 
 window.addEventListener('keydown', (e) => {
+  if (isPaused) return;
   if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = true;
   if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = true;
   if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
@@ -615,9 +610,9 @@ function update(dt) {
     markStep('jumped');
   }
 
-  // Gravity (check if player is inside an Anti-Gravity Zone — Levels 7, 8, 9, 10)
+  // Gravity (check if player is inside an Anti-Gravity Zone — Levels 4 & 5)
   let gravMult = 1;
-  if (currentLevel >= 7) {
+  if (currentLevel >= 4) {
     const pCx = player.x + player.w / 2;
     const pCy = player.y + player.h / 2;
     for (const agz of antiGravityZones) {
@@ -1063,8 +1058,8 @@ function drawWindZones() {
     ctx.setLineDash([]);
   }
 
-  // Anti-Gravity Zones (Levels 7, 8, 9, 10)
-  if (currentLevel >= 7) {
+  // Anti-Gravity Zones (Levels 4 & 5)
+  if (currentLevel >= 4) {
     for (const agz of antiGravityZones) {
     const isUp = agz.gravityDir < 0;
     ctx.fillStyle = isUp ? 'rgba(168, 85, 247, 0.16)' : 'rgba(100, 116, 139, 0.12)';
