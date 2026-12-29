@@ -704,14 +704,7 @@ function update(dt) {
       }
     }
 
-    // Moving cannon ballast collision
-    for (const cb of cannonBallast) {
-      const box = { x: cb.x - cb.r, y: cb.y - cb.r, w: cb.r * 2, h: cb.r * 2 };
-      if (rectIntersect(player, box)) {
-        resetGame();
-        break;
-      }
-    }
+    // Moving cannon ballast collision removed per user request
   }
 
   // Moving obstacle & floating cannonball collision removed per user request
@@ -1186,8 +1179,8 @@ function drawPlatforms() {
     }
   }
 
-  // Moving Cannon Ballast (Level 3+)
-  if (currentLevel >= 3) {
+  // Moving Cannon Ballast (removed)
+  if (false) {
     for (const cb of cannonBallast) {
     ctx.fillStyle = '#1b242b';
     ctx.beginPath();
