@@ -40,11 +40,79 @@ pauseBtnEl.addEventListener('click', () => {
   pauseBtnEl.textContent = isPaused ? '▶ Resume' : '⏸ Pause';
 });
 
+function loadLevelMap(lvl) {
+  // Distinct platform, fan (windTower), and electro-activator (anemometer) layouts per level
+  const layouts = [
+    // Level 1
+    {
+      platforms: [
+        { x: 0, y: 530, w: 900, h: 90, type: 'deck' },
+        { x: 350, y: 450, w: 120, h: 20, type: 'plank' },
+        { x: 1050, y: 450, w: 300, h: 20, type: 'plank' },
+        { x: 1500, y: 360, w: 400, h: 20, type: 'plank' },
+        { x: 2050, y: 300, w: 750, h: 320, type: 'deck' },
+      ],
+      fans: [{ id: 'F1', x: 650, y: 530, baseSpeed: 40, angleIdx: 4, spin: 0, linkedIdx: null }],
+      activators: [{ x: 410, y: 450, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm', beltIdx: null }],
+    },
+    // Level 2
+    {
+      platforms: [
+        { x: 0, y: 530, w: 750, h: 90, type: 'deck' },
+        { x: 880, y: 440, w: 260, h: 20, type: 'plank' },
+        { x: 1280, y: 360, w: 320, h: 20, type: 'plank' },
+        { x: 1750, y: 300, w: 1050, h: 320, type: 'deck' },
+      ],
+      fans: [
+        { id: 'F1', x: 420, y: 530, baseSpeed: 60, angleIdx: 0, spin: 0, linkedIdx: null },
+        { id: 'F2', x: 1000, y: 440, baseSpeed: 40, angleIdx: 1, spin: 0, linkedIdx: null },
+      ],
+      activators: [
+        { x: 300, y: 530, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm', beltIdx: null },
+        { x: 1420, y: 360, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm', beltIdx: null },
+      ],
+    },
+  ];
+
+  // Generate distinct procedural layouts for Levels 3–10
+  const idx = (lvl - 1) % layouts.length;
+  if (lvl <= 2) {
+    platforms.splice(0, platforms.length, ...layouts[idx].platforms);
+    windTowers.splice(0, windTowers.length, ...layouts[idx].fans);
+    anemometers.splice(0, anemometers.length, ...layouts[idx].activators);
+  } else {
+    const stepY = 480 - (lvl % 3) * 35;
+    platforms.splice(
+      0,
+      platforms.length,
+      { x: 0, y: 530, w: 600 + lvl * 20, h: 90, type: 'deck' },
+      { x: 740, y: stepY, w: 240, h: 20, type: 'plank' },
+      { x: 1120, y: stepY - 70, w: 260, h: 20, type: 'mast' },
+      { x: 1520, y: stepY - 120, w: 280, h: 20, type: 'plank' },
+      { x: 1940, y: 300, w: 860, h: 320, type: 'deck' }
+    );
+    windTowers.splice(
+      0,
+      windTowers.length,
+      { id: 'F1', x: 420 + lvl * 15, y: 530, baseSpeed: 60, angleIdx: lvl % 4, spin: 0, linkedIdx: 1 },
+      { id: 'F2', x: 850, y: stepY, baseSpeed: 40, angleIdx: (lvl + 1) % 4, spin: 0, linkedIdx: 2 },
+      { id: 'F3', x: 1240, y: stepY - 70, baseSpeed: 30, angleIdx: (lvl + 2) % 4, spin: 0, linkedIdx: null }
+    );
+    anemometers.splice(
+      0,
+      anemometers.length,
+      { x: 300, y: 530, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm', beltIdx: null },
+      { x: 1640, y: stepY - 120, angle: 0, speed: 0, active: false, knots: 0, dir: 'Calm', beltIdx: null }
+    );
+  }
+}
+
 function startLevel(lvl) {
   currentLevel = lvl;
   levelTitleEl.textContent = `⚓ Level ${currentLevel} of ${MAX_LEVELS}`;
   levelSubtitleEl.textContent = levelNames[currentLevel - 1] || '';
   tutorial.reachedGoal = false;
+  loadLevelMap(lvl);
   resetGame();
 }
 
