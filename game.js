@@ -891,71 +891,7 @@ function update(dt) {
     if (c.dir < 0 && cb.x < c.x + cb.r) cb.x = c.x + c.w - cb.r;
   }
 
-  // Update transportable cannon ballast objects (conveyors + wind pressure + player push)
-  let allBallastPlaced = true;
-  for (const bo of ballastObjects) {
-    if (bo.locked) continue;
-    allBallastPlaced = false;
-
-    // Conveyor movement
-    for (const c of conveyors) {
-      if (bo.x + bo.w > c.x && bo.x < c.x + c.w && Math.abs(bo.y + bo.h - c.y) < 20) {
-        bo.x += c.dir * c.speed * 0.75 * dt;
-      }
-    }
-
-    // Wind pressure
-    const bw = getWindAt(bo.x + bo.w / 2, bo.y + bo.h / 2);
-    if (bw.active) {
-      bo.x += bw.vx * 0.25 * dt;
-    }
-
-    // Anti-gravity float for ballast objects
-    let inAntiGrav = false;
-    for (const agz of antiGravityZones) {
-      if (
-        bo.x + bo.w / 2 >= agz.x &&
-        bo.x + bo.w / 2 <= agz.x + agz.w &&
-        bo.y + bo.h / 2 >= agz.y &&
-        bo.y + bo.h / 2 <= agz.y + agz.h &&
-        agz.gravityDir < 0
-      ) {
-        inAntiGrav = true;
-        bo.y = Math.max(agz.y + 10, bo.y - 65 * dt);
-        break;
-      }
-    }
-    if (!inAntiGrav && bo.y < bo.startY) {
-      bo.y = Math.min(bo.startY, bo.y + 140 * dt);
-    }
-
-    // Player push
-    if (rectIntersect(player, bo)) {
-      bo.x += Math.sign(player.vx || player.facing) * 140 * dt;
-    }
-
-    // Clamp to deck bounds
-    bo.x = Math.max(40, Math.min(WORLD_WIDTH - 60, bo.x));
-
-    // Protect ballast: reset if it hits a hazard or moving obstacle
-    const hitHazard = [...obstacles, ...movingObstacles].some((h) => rectIntersect(bo, h));
-    if (hitHazard) {
-      bo.x = bo.startX;
-      bo.y = bo.startY;
-      continue;
-    }
-
-    // Check target socket
-    const target = ballastTargets.find((t) => t.id === bo.id);
-    if (target && Math.abs(bo.x - target.x) < 18) {
-      bo.x = target.x + 2;
-      bo.y = target.y;
-      bo.locked = true;
-    }
-  }
-  if (allBallastPlaced) {
-    markStep('placedBallast');
-  }
+  // Ballast update removed per user request
 
   // Update bubbles
   for (const b of bubbles) {
@@ -1279,8 +1215,8 @@ function drawPlatforms() {
     }
   }
 
-  // Ballast Target Sockets (Level 3+)
-  if (currentLevel >= 3) {
+  // Ballast Target Sockets (removed)
+  if (false) {
     for (const bt of ballastTargets) {
     ctx.strokeStyle = '#7ee8a6';
     ctx.setLineDash([4, 3]);
@@ -1294,8 +1230,8 @@ function drawPlatforms() {
     }
   }
 
-  // Transportable Cannon Ballast Objects (Level 3+)
-  if (currentLevel >= 3) {
+  // Transportable Cannon Ballast Objects (removed)
+  if (false) {
     for (const bo of ballastObjects) {
     ctx.fillStyle = bo.locked ? '#3d6b52' : '#4a3f35';
     ctx.fillRect(bo.x, bo.y, bo.w, bo.h);
