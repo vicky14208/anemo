@@ -16,12 +16,14 @@ const enterBtnEl = document.getElementById('enter-btn');
 
 let gameStarted = false;
 let currentLevel = 1;
-const MAX_LEVELS = 3;
+const MAX_LEVELS = 5;
 
 const levelNames = [
-  'Lower Deck & Wind Currents',
-  'Conveyors, Anti-Gravity & Towers',
-  "Captain's Escape Finale",
+  'Phases 1–4: Movement & Wind Currents',
+  'Phases 5–8: Anemometers & Wind Towers',
+  'Phases 9–12: Conveyors & Cannon Ballast',
+  'Phases 13–16: Anti-Gravity & Rotating Decks',
+  'Phases 17–20: Final Ship Escape',
 ];
 
 function startLevel(lvl) {
@@ -553,17 +555,20 @@ function update(dt) {
     player.vx = 0;
   }
 
-  const allSolids = [...platforms, ...movingPlatforms, ...gravityPlatforms];
-  // Add rotating platform blades as solid platforms
-  for (const rp of rotatingPlatforms) {
-    for (let i = 0; i < rp.blades; i++) {
-      const a = rp.angle + (i * Math.PI * 2) / rp.blades;
-      const bx = rp.cx + Math.cos(a) * rp.radius - rp.bladeW / 2;
-      const by = rp.cy + Math.sin(a) * rp.radius - rp.bladeH / 2;
-      allSolids.push({ x: bx, y: by, w: rp.bladeW, h: rp.bladeH });
+  const allSolids = [...platforms];
+  if (currentLevel >= 3) allSolids.push(...movingPlatforms);
+  if (currentLevel >= 4) {
+    allSolids.push(...gravityPlatforms);
+    for (const rp of rotatingPlatforms) {
+      for (let i = 0; i < rp.blades; i++) {
+        const a = rp.angle + (i * Math.PI * 2) / rp.blades;
+        const bx = rp.cx + Math.cos(a) * rp.radius - rp.bladeW / 2;
+        const by = rp.cy + Math.sin(a) * rp.radius - rp.bladeH / 2;
+        allSolids.push({ x: bx, y: by, w: rp.bladeW, h: rp.bladeH });
+      }
     }
   }
-  if (!exitDoor.unlocked) allSolids.push(exitDoor);
+  if (currentLevel >= 2 && !exitDoor.unlocked) allSolids.push(exitDoor);
 
   for (const p of allSolids) {
     if (rectIntersect(player, p)) {
@@ -709,19 +714,23 @@ function update(dt) {
     }
   }
 
-  // Update wind speed towers & exit door (requires all 5 towers balanced AND all ballast placed)
-  let allEqual = true;
-  const firstReading = getTowerReading(windTowers[0]);
-  for (const t of windTowers) {
-    const reading = getTowerReading(t);
-    if (reading !== firstReading) allEqual = false;
-    t.spin += (1.5 + reading * 0.14) * dt;
-  }
-  const allBallastSafe = ballastObjects.every((bo) => bo.locked);
-  const allAnemoActive = anemometers.every((an) => an.active);
-  exitDoor.unlocked = allEqual && allBallastSafe && allAnemoActive;
-  if (exitDoor.unlocked && exitDoor.openOffset < exitDoor.h) {
-    exitDoor.openOffset = Math.min(exitDoor.h, exitDoor.openOffset + 120 * dt);
+  // Update wind speed towers & exit door based on currentLevel
+  if (currentLevel >= 2) {
+    let allEqual = true;
+    const firstReading = getTowerReading(windTowers[0]);
+    for (const t of windTowers) {
+      const reading = getTowerReading(t);
+      if (reading !== firstReading) allEqual = false;
+      t.spin += (1.5 + reading * 0.14) * dt;
+    }
+    const allBallastSafe = currentLevel < 3 || ballastObjects.every((bo) => bo.locked);
+    const allAnemoActive = currentLevel < 5 || anemometers.every((an) => an.active);
+    exitDoor.unlocked = allEqual && allBallastSafe && allAnemoActive;
+    if (exitDoor.unlocked && exitDoor.openOffset < exitDoor.h) {
+      exitDoor.openOffset = Math.min(exitDoor.h, exitDoor.openOffset + 120 * dt);
+    }
+  } else {
+    exitDoor.unlocked = true;
   }
 
   // Update moving platforms
@@ -954,8 +963,9 @@ function drawWindZones() {
     ctx.setLineDash([]);
   }
 
-  // Anti-Gravity Zones
-  for (const agz of antiGravityZones) {
+  // Anti-Gravity Zones (Level 4+)
+  if (currentLevel >= 4) {
+    for (const agz of antiGravityZones) {
     const isUp = agz.gravityDir < 0;
     ctx.fillStyle = isUp ? 'rgba(168, 85, 247, 0.16)' : 'rgba(100, 116, 139, 0.12)';
     ctx.fillRect(agz.x, agz.y, agz.w, agz.h);
@@ -969,6 +979,7 @@ function drawWindZones() {
     ctx.font = 'bold 10px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(isUp ? 'ANTI-GRAV ↑' : 'NORMAL GRAV ↓', agz.x + agz.w / 2, agz.y + 14);
+    }
   }
 
   // Wind stream particles
@@ -1046,17 +1057,20 @@ function drawPlatforms() {
     }
   }
 
-  // Moving Platforms
-  for (const mp of movingPlatforms) {
+  // Moving Platforms (Level 3+)
+  if (currentLevel >= 3) {
+    for (const mp of movingPlatforms) {
     ctx.fillStyle = '#8c6239';
     ctx.fillRect(mp.x, mp.y, mp.w, mp.h);
     ctx.strokeStyle = '#f4c97a';
     ctx.lineWidth = 2;
     ctx.strokeRect(mp.x, mp.y, mp.w, mp.h);
+    }
   }
 
-  // Gravity-Switching Platforms
-  for (const gp of gravityPlatforms) {
+  // Gravity-Switching Platforms (Level 4+)
+  if (currentLevel >= 4) {
+    for (const gp of gravityPlatforms) {
     const isReverse = anemometers[gp.anemoIdx] && anemometers[gp.anemoIdx].active;
     ctx.fillStyle = isReverse ? '#581c87' : '#334155';
     ctx.fillRect(gp.x, gp.y, gp.w, gp.h);
@@ -1068,10 +1082,12 @@ function drawPlatforms() {
     ctx.font = 'bold 9px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(isReverse ? 'REV GRAV ↑' : 'NORM GRAV ↓', gp.x + gp.w / 2, gp.y + 12);
+    }
   }
 
-  // Rotating Platforms
-  for (const rp of rotatingPlatforms) {
+  // Rotating Platforms (Level 4+)
+  if (currentLevel >= 4) {
+    for (const rp of rotatingPlatforms) {
     ctx.strokeStyle = 'rgba(200, 155, 84, 0.35)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -1112,10 +1128,12 @@ function drawPlatforms() {
     ctx.strokeStyle = '#f4c97a';
     ctx.lineWidth = 2;
     ctx.stroke();
+    }
   }
 
-  // Floating Cannonballs in Anti-Gravity Areas
-  for (const fc of floatingCannonballs) {
+  // Floating Cannonballs (Level 4+)
+  if (currentLevel >= 4) {
+    for (const fc of floatingCannonballs) {
     ctx.fillStyle = '#1e293b';
     ctx.beginPath();
     ctx.arc(fc.x, fc.y, fc.r, 0, Math.PI * 2);
@@ -1150,10 +1168,12 @@ function drawPlatforms() {
     ctx.fillStyle = isFwd ? '#7de2ff' : '#f4a261';
     ctx.font = 'bold 10px Segoe UI, sans-serif';
     ctx.fillText(isFwd ? 'FWD →' : 'REV ←', badgeX, badgeY - 1);
+    }
   }
 
-  // Moving Cannon Ballast
-  for (const cb of cannonBallast) {
+  // Moving Cannon Ballast (Level 3+)
+  if (currentLevel >= 3) {
+    for (const cb of cannonBallast) {
     ctx.fillStyle = '#1b242b';
     ctx.beginPath();
     ctx.arc(cb.x, cb.y, cb.r, 0, Math.PI * 2);
@@ -1161,10 +1181,12 @@ function drawPlatforms() {
     ctx.strokeStyle = '#7de2ff';
     ctx.lineWidth = 1.5;
     ctx.stroke();
+    }
   }
 
-  // Ballast Target Sockets
-  for (const bt of ballastTargets) {
+  // Ballast Target Sockets (Level 3+)
+  if (currentLevel >= 3) {
+    for (const bt of ballastTargets) {
     ctx.strokeStyle = '#7ee8a6';
     ctx.setLineDash([4, 3]);
     ctx.lineWidth = 2;
@@ -1174,10 +1196,12 @@ function drawPlatforms() {
     ctx.font = 'bold 10px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(bt.id, bt.x + bt.w / 2, bt.y - 5);
+    }
   }
 
-  // Transportable Cannon Ballast Objects
-  for (const bo of ballastObjects) {
+  // Transportable Cannon Ballast Objects (Level 3+)
+  if (currentLevel >= 3) {
+    for (const bo of ballastObjects) {
     ctx.fillStyle = bo.locked ? '#3d6b52' : '#4a3f35';
     ctx.fillRect(bo.x, bo.y, bo.w, bo.h);
     ctx.strokeStyle = bo.locked ? '#7ee8a6' : '#f4c97a';
@@ -1187,10 +1211,12 @@ function drawPlatforms() {
     ctx.font = 'bold 11px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(bo.id, bo.x + bo.w / 2, bo.y + 18);
+    }
   }
 
-  // Obstacles (spiked barnacles — Dangerous Areas)
-  for (const obs of obstacles) {
+  // Obstacles (Level 3+)
+  if (currentLevel >= 3) {
+    for (const obs of obstacles) {
     ctx.fillStyle = 'rgba(184, 59, 43, 0.22)';
     ctx.fillRect(obs.x - 6, obs.y - 14, obs.w + 12, obs.h + 14);
     ctx.fillStyle = '#b83b2b';
@@ -1216,6 +1242,7 @@ function drawPlatforms() {
     ctx.font = 'bold 10px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('LOCKED', exitDoor.x + exitDoor.w / 2, exitDoor.y - 8);
+    }
   }
 
   // Tutorial Signs
@@ -1236,8 +1263,9 @@ function drawPlatforms() {
     ctx.fillText(s.text, s.x, s.y - 11);
   }
 
-  // In-world Anemometers
-  const pxCenter = player.x + player.w / 2;
+  // In-world Anemometers (Level 2+)
+  if (currentLevel >= 2) {
+    const pxCenter = player.x + player.w / 2;
   const pyCenter = player.y + player.h / 2;
 
   for (const a of anemometers) {
@@ -1292,10 +1320,14 @@ function drawPlatforms() {
       const label = a.active ? '[E] Stop' : '[E] Activate';
       ctx.fillText(label, a.x, a.y - 92);
     }
+    }
   }
 
-  // 3 Wind Speed Towers
-  const allEqual = windTowers.every((tw) => getTowerReading(tw) === getTowerReading(windTowers[0]));
+  // Wind Speed Towers (Level 2+)
+  if (currentLevel >= 2) {
+    const pxCenterT = player.x + player.w / 2;
+    const pyCenterT = player.y + player.h / 2;
+    const allEqual = windTowers.every((tw) => getTowerReading(tw) === getTowerReading(windTowers[0]));
   for (const t of windTowers) {
     const reading = getTowerReading(t);
     const angleDeg = ROTOR_ANGLES[t.angleIdx].deg;
@@ -1351,11 +1383,12 @@ function drawPlatforms() {
     ctx.fillText(`${angleDeg}° ${linkText}`, t.x, t.y - 114);
 
     // [F] Adjust prompt when nearby
-    const dist = Math.hypot(pxCenter - t.x, pyCenter - (t.y - 45));
+    const dist = Math.hypot(pxCenterT - t.x, pyCenterT - (t.y - 45));
     if (dist < 90) {
       ctx.fillStyle = '#f4c97a';
       ctx.font = 'bold 11px Segoe UI, sans-serif';
       ctx.fillText('[F] Adjust Rotor', t.x, t.y - 150);
+    }
     }
   }
 
